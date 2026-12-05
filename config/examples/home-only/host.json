@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "host": "ExampleMac",
+  "user": "example",
+  "home": "/Users/example",
+  "repository": {
+    "url": "ssh://backup-example/srv/backups/example",
+    "id": null,
+    "guard_verified": false
+  },
+  "ssh": {
+    "alias": "backup-example",
+    "key_path": null
+  },
+  "keychain_service": "borg-example",
+  "volumes": [
+    {
+      "id": "data",
+      "mountpoint": "/System/Volumes/Data",
+      "identity": "system-data",
+      "uuid": null,
+      "required": true,
+      "snapshot_required": true,
+      "sources": [
+        "Users/example"
+      ],
+      "archive_path": ""
+    }
+  ],
+  "docker": {
+    "mode": "auto",
+    "dependency_order": []
+  },
+  "programs": {
+    "borg": "/opt/homebrew/bin/borg",
+    "docker": "/usr/local/bin/docker",
+    "msmtp": "/opt/homebrew/bin/msmtp"
+  },
+  "backup": {
+    "compression": "lz4",
+    "checkpoint_interval": 600,
+    "files_cache": "disabled",
+    "exit_codes": "legacy"
+  },
+  "schedule": {
+    "enabled": false,
+    "hour": 8,
+    "minute": 0,
+    "check_interval_seconds": 900,
+    "timezone": "Europe/Berlin",
+    "require_open_lid": true
+  },
+  "retry": {
+    "max_daily_attempts": 2,
+    "interval_seconds": 900
+  },
+  "mail": {
+    "enabled": false,
+    "account": "smtp-example",
+    "sender": "sender@example.invalid",
+    "recipient": "recipient@example.invalid"
+  },
+  "fallback": {
+    "enabled": false,
+    "allowed_roots": [
+      "/Users/example/Documents",
+      "/Users/example/Desktop",
+      "/Users/example/Library/Mobile Documents",
+      "/Users/example/Library/CloudStorage"
+    ],
+    "max_file_bytes": 10737418240,
+    "max_total_bytes": 26843545600
+  },
+  "state_dir": "/Users/example/Library/MacBorgBackup",
+  "log_dir": "/Users/example/Library/Logs/MacBorgBackup",
+  "config_backup": {
+    "enabled": true
+  }
+}

@@ -1,0 +1,45 @@
+# macOS
+.DS_Store
+
+# Xcode / Swift
+DerivedData/
+.build/
+build/
+*.xcuserstate
+xcuserdata/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Referenzimplementierungen
+/reference/
+
+# Lokale Rechnerkonfiguration
+/config/Merlin/
+/config/Blackpearl/
+*.local.json
+
+# Zugangsdaten
+.env
+.env.*
+*.pem
+*.key
+*.p12
+id_ed25519*
+id_rsa*
+.msmtprc
+
+# Backup-Daten und Protokolle
+*.log
+*.tar.gz
+*.zip
+*.pkg
+/releases/
+
+# Native App-Vorschau: ausschließlich lokale Simulationsdaten
+/app/PreviewData/
+.swiftpm/
+
+/app/Logs/

@@ -1,0 +1,32 @@
+# Merlin – gezielte Datensicherung
+
+# macOS-Verwaltungsdaten auf ExampleData
+pp:Volumes/ExampleData/.DocumentRevisions-V100
+pp:Volumes/ExampleData/.Spotlight-V100
+pp:Volumes/ExampleData/.fseventsd
+pp:Volumes/ExampleData/.Trashes
+pp:Volumes/ExampleData/.TemporaryItems
+
+# Temporäre Sicherungsdaten
+pp:Users/example/Documents/ChatGPT/MacBook-Backup/.running
+pp:Users/example/Documents/ChatGPT/MacBook-Backup/logs
+
+# Wiederherstellbare Entwicklungs-Caches
+sh:**/.cache/borg
+
+# OneDrive auf Merlin nicht sichern
+sh:**/Cloud/OneDrive*
+
+# Alte Docker-Migrationskopie
+pp:Users/example/Documents/ChatGPT/MacBook-Backup/docker-migration-20261121-113223/rollback
+
+# Maven-Build-Verzeichnisse (jederzeit neu erzeugbar)
+sh:**/target/**
+
+# macOS Finder-Metadaten
+sh:**/.DS_Store
+sh:**/Render Files/**
+sh:**/Analysis Files/**
+sh:**/dist/**
+sh:**/ExampleBorg/backup-before-activation-*/**
+sh:**/Library/Preferences/com.apple.morphology.internal.plist

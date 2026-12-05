@@ -1,0 +1,46 @@
+# Blackpearl - Ausschlussregeln
+
+# Papierkorb
+pp:Users/example/.Trash
+
+# Wiederherstellbare Caches
+pp:Users/example/.cache
+pp:Users/example/Library/Caches
+
+# Protokolle
+pp:Users/example/Library/Logs
+
+# Finder-Metadaten
+sh:**/.DS_Store
+
+# Borg-Testverzeichnisse
+pp:Users/example/Borg-Restore-Test
+pp:Users/example/Borg-Schreibtest
+
+# Temporäre Backup-Sperren
+pp:Users/example/.borg-example.lock
+
+# Temporäre Shell-Sitzungen
+pp:Users/example/.zsh_sessions
+
+# Wiederherstellbare Anwendungs-Caches
+sh:**/Library/Caches/**
+
+# Papierkoerbe der Cloud-Anbieter
+pp:Users/example/Library/CloudStorage/Dropbox/.Trash
+pp:Users/example/Library/CloudStorage/OneDrive-ExampleOrg/.Trash
+pp:Users/example/Library/CloudStorage/OneDrive-OneDriveCloudTemp/.Trash
+
+# Wiederherstellbarer Spotlight-Index
+pp:Users/example/Library/Metadata/CoreSpotlight
+
+# Geschuetzte interne Apple-Einstellungen
+pp:Users/example/Library/Preferences/com.apple.morphology.internal.plist
+pp:Users/example/Library/Group Containers/group.com.apple.secure-control-center-preferences/Library/Preferences/group.com.apple.secure-control-center-preferences.av.plist
+
+# CoreSpeech-Cache
+pp:Users/example/Library/Group Containers/group.com.apple.CoreSpeech/Caches
+
+# Interne FileProvider-Tombstones
+sh:Users/example/Library/Application Support/FileProvider/*/wharf/tombstone
+sh:Users/example/Library/Application Support/FileProvider/*/wharf/tombstone/**

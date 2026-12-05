@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "host": "ExampleMac",
+  "user": "example",
+  "home": "/Users/example",
+  "repository": {
+    "url": "ssh://example@backup.example.invalid/srv/backups/example",
+    "id": null,
+    "guard_verified": false
+  },
+  "ssh": {
+    "alias": "example@backup.example.invalid",
+    "key_path": "/Users/example/.ssh/id_ed25519_backup"
+  },
+  "keychain_service": "borg-example",
+  "volumes": [
+    {
+      "id": "data",
+      "mountpoint": "/System/Volumes/Data",
+      "identity": "system-data",
+      "uuid": null,
+      "required": true,
+      "snapshot_required": true,
+      "sources": [
+        "Users/example/.config",
+        "Users/example/.gitconfig",
+        "Users/example/.ssh",
+        "Users/example/Cloud",
+        "Users/example/Desktop",
+        "Users/example/docker",
+        "Users/example/Documents",
+        "Users/example/Downloads",
+        "Users/example/homeassistant",
+        "Users/example/kc",
+        "Users/example/Movies",
+        "Users/example/Music",
+        "Users/example/My Albums",
+        "Users/example/Pictures",
+        "Users/example/Postman",
+        "Users/example/Library/Mail",
+        "Users/example/Library/Preferences",
+        "Users/example/Library/Keychains",
+        "Users/example/Library/Application Support/AddressBook",
+        "Users/example/Library/Application Support/Signal",
+        "Users/example/Library/Application Support/Code",
+        "Users/example/Library/Application Support/Codex",
+        "Users/example/Library/Application Support/pgAdmin 4",
+        "Users/example/Library/Containers/com.apple.mail",
+        "Users/example/Library/Containers/com.microsoft.onenote.mac",
+        "Users/example/Library/Group Containers/group.com.apple.contacts",
+        "Users/example/Library/Group Containers/UBF8T346G9.Office"
+      ],
+      "archive_path": ""
+    },
+    {
+      "id": "extra",
+      "mountpoint": "/Volumes/ExampleData",
+      "identity": "uuid",
+      "uuid": "00000000-0000-0000-0000-000000000001",
+      "required": true,
+      "snapshot_required": true,
+      "sources": [
+        "."
+      ],
+      "archive_path": "Volumes/ExampleData"
+    }
+  ],
+  "docker": {
+    "mode": "auto",
+    "dependency_order": [
+      "database-1"
+    ]
+  },
+  "programs": {
+    "borg": "/opt/homebrew/bin/borg",
+    "docker": "/usr/local/bin/docker",
+    "msmtp": "/opt/homebrew/bin/msmtp"
+  },
+  "backup": {
+    "compression": "lz4",
+    "checkpoint_interval": 600,
+    "files_cache": "disabled",
+    "exit_codes": "legacy"
+  },
+  "schedule": {
+    "enabled": false,
+    "hour": 8,
+    "minute": 0,
+    "check_interval_seconds": 900,
+    "timezone": "Europe/Berlin",
+    "require_open_lid": false
+  },
+  "retry": {
+    "max_daily_attempts": 2,
+    "interval_seconds": 900
+  },
+  "mail": {
+    "enabled": false,
+    "account": "smtp-example",
+    "sender": "sender@example.invalid",
+    "recipient": "recipient@example.invalid"
+  },
+  "fallback": {
+    "enabled": false,
+    "allowed_roots": [
+      "/Users/example/Documents"
+    ],
+    "max_file_bytes": 10737418240,
+    "max_total_bytes": 26843545600
+  },
+  "state_dir": "/Users/example/Library/MacBorgBackup",
+  "log_dir": "/Users/example/Library/Logs/MacBorgBackup",
+  "config_backup": {
+    "enabled": true
+  }
+}

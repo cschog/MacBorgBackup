@@ -1,0 +1,475 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://macborgbackup.invalid/schema/host-v1.json",
+  "title": "MacBorgBackup host configuration v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "host",
+    "user",
+    "home",
+    "repository",
+    "ssh",
+    "keychain_service",
+    "volumes",
+    "docker",
+    "programs",
+    "backup",
+    "schedule",
+    "retry",
+    "mail",
+    "fallback",
+    "state_dir",
+    "log_dir"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "host": {
+      "type": "string",
+      "pattern": "[A-Za-z0-9][A-Za-z0-9_.-]*"
+    },
+    "user": {
+      "type": "string",
+      "pattern": "[a-z_][a-z0-9_-]*"
+    },
+    "home": {
+      "type": "string",
+      "pattern": "/.+"
+    },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "id",
+        "guard_verified"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "ssh://[^\\s]+"
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "[a-fA-F0-9]{64}"
+        },
+        "guard_verified": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ssh": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "alias",
+        "key_path"
+      ],
+      "properties": {
+        "alias": {
+          "type": "string",
+          "pattern": "[A-Za-z0-9][A-Za-z0-9_.@-]*"
+        },
+        "key_path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "/.+"
+        }
+      }
+    },
+    "keychain_service": {
+      "type": "string",
+      "pattern": ".+"
+    },
+    "volumes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "mountpoint",
+          "identity",
+          "uuid",
+          "required",
+          "snapshot_required",
+          "sources",
+          "archive_path"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "[A-Za-z][A-Za-z0-9_-]*"
+          },
+          "mountpoint": {
+            "type": "string",
+            "pattern": "/[^\\x00-\\x1f]*"
+          },
+          "identity": {
+            "type": "string",
+            "enum": [
+              "system-data",
+              "uuid"
+            ]
+          },
+          "uuid": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "[A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12}"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "snapshot_required": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": ".+"
+            },
+            "minItems": 1
+          },
+          "archive_path": {
+            "type": "string"
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "docker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "dependency_order"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "disabled"
+          ]
+        },
+        "dependency_order": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "[A-Za-z0-9][A-Za-z0-9_.-]*"
+          },
+          "minItems": 0
+        }
+      }
+    },
+    "programs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "borg",
+        "docker",
+        "msmtp"
+      ],
+      "properties": {
+        "borg": {
+          "type": "string",
+          "pattern": "/.+"
+        },
+        "docker": {
+          "type": "string",
+          "pattern": "/.+"
+        },
+        "msmtp": {
+          "type": "string",
+          "pattern": "/.+"
+        }
+      }
+    },
+    "backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "compression",
+        "checkpoint_interval",
+        "files_cache",
+        "exit_codes"
+      ],
+      "properties": {
+        "compression": {
+          "type": "string",
+          "enum": [
+            "lz4"
+          ]
+        },
+        "checkpoint_interval": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 86400
+        },
+        "files_cache": {
+          "type": "string",
+          "enum": [
+            "disabled",
+            "default"
+          ]
+        },
+        "exit_codes": {
+          "type": "string",
+          "enum": [
+            "legacy"
+          ]
+        }
+      }
+    },
+    "schedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "hour",
+        "minute",
+        "check_interval_seconds"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "hour": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 23
+        },
+        "minute": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 59
+        },
+        "check_interval_seconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 86400
+        },
+        "timezone": {
+          "type": "string",
+          "pattern": "[A-Za-z0-9_+/-]+"
+        },
+        "require_open_lid": {
+          "type": "boolean"
+        }
+      }
+    },
+    "retry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_daily_attempts",
+        "interval_seconds"
+      ],
+      "properties": {
+        "max_daily_attempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "interval_seconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 86400
+        }
+      }
+    },
+    "mail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "account",
+        "sender",
+        "recipient"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "account": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": ".+"
+        },
+        "sender": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": ".+"
+        },
+        "recipient": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": ".+"
+        }
+      }
+    },
+    "fallback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "allowed_roots",
+        "max_file_bytes",
+        "max_total_bytes"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "allowed_roots": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "/.+"
+          },
+          "minItems": 0
+        },
+        "max_file_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 107374182400
+        },
+        "max_total_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1073741824000
+        }
+      }
+    },
+    "state_dir": {
+      "type": "string",
+      "pattern": "/.+"
+    },
+    "log_dir": {
+      "type": "string",
+      "pattern": "/.+"
+    },
+    "config_backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository_confirmed",
+        "repository_reference",
+        "guard_confirmed",
+        "guard_reference",
+        "server_volume_uuid"
+      ],
+      "properties": {
+        "repository_confirmed": {
+          "type": "boolean"
+        },
+        "guard_confirmed": {
+          "type": "boolean"
+        },
+        "repository_reference": {
+          "type": "string"
+        },
+        "guard_reference": {
+          "type": "string"
+        },
+        "server_volume_uuid": {
+          "type": "string",
+          "pattern": "(?:[A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12})?"
+        }
+      }
+    },
+    "legacy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "services",
+        "lock_paths"
+      ],
+      "properties": {
+        "services": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "domain",
+              "label"
+            ],
+            "properties": {
+              "domain": {
+                "type": "string",
+                "enum": [
+                  "gui",
+                  "system"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "pattern": "[A-Za-z0-9][A-Za-z0-9_.-]{0,150}"
+              }
+            }
+          }
+        },
+        "lock_paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "/.+"
+          }
+        }
+      }
+    },
+    "commissioning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "restore_member",
+        "restore_reference"
+      ],
+      "properties": {
+        "restore_member": {
+          "type": "string"
+        },
+        "restore_reference": {
+          "type": "string",
+          "pattern": "/.+"
+        }
+      }
+    }
+  }
+}

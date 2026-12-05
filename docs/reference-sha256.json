@@ -1,0 +1,19 @@
+{
+  "Blackpearl/blackpearl-agent.sh": "7221cc1caca17bfb80e87bd96543de53009b6b0b55b4276b2503e2e9eb1112ad",
+  "Blackpearl/blackpearl-backup-snapshot.sh": "92f1df321bdd2f4d1bde9ad496b84a3da4318ae5a28b1f9a9cd24d3f05155bfd",
+  "Blackpearl/blackpearl-backup.sh": "9ead29709fd11a4b869f1f7faed0dc1ede29c98986a0914bfab2b927f311ca04",
+  "Blackpearl/blackpearl-borg-fallback.py": "d6c8155ef7ca597fb535acc986e980a28ce4aca2f3c31b2349e7977f483c646e",
+  "Blackpearl/blackpearl-snapshot-excludes.txt": "ccbb4578ca044730a39389b14e545168fe8f574d224f60a619d646be9c2e4ad8",
+  "Blackpearl/blackpearl-snapshot-includes.txt": "fa38984ed6fcdb7dbeb2533627b302f0eea662ee1e3ac16b54a2c5c88af9a8e5",
+  "Blackpearl/borg-mail-client.py": "7464fe7220ec6c97ed389bca9046d7003442984b45f6336f4c3360d25ef07711",
+  "Merlin/borg-mail-client.py": "62ecfe395d9ae57dbc710de7519967a5a057cfd30a390cb477ff938cfc19ec58",
+  "Merlin/de.chris.merlin-borg.plist": "240f1d5c07b5b8cb4a789343bca700e849f8b8f0d4e40473c0b27ad367a95fda",
+  "Merlin/merlin-agent.sh": "6061d62f41d4b2a33d3a6fb41eef22797b87165f5db64f069b88b8ab0b7f1edf",
+  "Merlin/merlin-backup-snapshot.sh": "36ca3f0995d2cc3d11f6de9ef29c78d9d7faf4e92e744774506dfecdddb570ce",
+  "Merlin/merlin-backup.sh": "57a9bd13f90b86f31aaeec6c7cd168a66e0198e55f142eb3f0b8fd5b8473bb0e",
+  "Merlin/merlin-borg-fallback.py": "c492bb5bf288900260dd0aa0b0a0d016b08a344b3f23977ed2ff43f35ed5a1e9",
+  "Merlin/merlin-config-backup.sh": "f11f972d9c5389495feaed9ec8810e9fa9ce84e0aad7f71e10a18eb67cf2daaf",
+  "Merlin/merlin-docker.sh": "f98f3a1e4a67aa75cd5351b8c75f772aecf86592f3f99a3bc944be3f51692f92",
+  "Merlin/merlin-snapshot-excludes.txt": "01a3eb63542b5e0bed28ac57c751129f7c0eb87e22a85ec31c2ba38581547375",
+  "Merlin/merlin-snapshot-includes.txt": "ca11656ccf464369ec19cde7476f0b64eeaef6ecfafc1e032ac0c4874f09c414"
+}
