@@ -3,12 +3,15 @@ import importlib.util
 import json
 import shlex
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'engine/python'))
+import macborg  # Bind tests to the working tree before loading the production helper.
 spec=importlib.util.spec_from_file_location('backup_authorization',ROOT/'installer/authorize-backup.py')
 auth=importlib.util.module_from_spec(spec);spec.loader.exec_module(auth)
 

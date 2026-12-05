@@ -15,11 +15,12 @@ from .system import CommandError
 LABEL='de.macborgbackup.scheduler'
 
 def agent_arguments():
-    return ['/opt/homebrew/bin/python3', '-I', str(INSTALL/'engine/python/macborg-agent.py'), 'run']
+    return ['/usr/bin/open', '-gj', '-b', 'de.macborgbackup.preview', 'macborgbackup://scheduled-check']
 
 def launch_agent(config):
     # Original Merlin launchd cadence. No replacement event watcher is required.
     return {'Label':LABEL, 'ProgramArguments':agent_arguments(), 'RunAtLoad':True,
+            'AssociatedBundleIdentifiers':['de.macborgbackup.preview'],
             'StartCalendarInterval':{'Hour':config['schedule']['hour'],'Minute':config['schedule']['minute']},
             'StartInterval':config['schedule']['check_interval_seconds'],
             'StandardOutPath':str(Path(config['log_dir'])/'scheduler-events.log'),
@@ -56,6 +57,7 @@ def report(profile_path, *, now=None, scenario=None, deployment=None):
 
     if state_error is not None and scenario is None:decision.update(due=False,code='state-error',reason=state_error)
     can_manage=state_error is None and installed.get('can_backup') is True and config['schedule']['enabled'] and scenario is None
+    schedule_reasons=[] if config['schedule']['enabled'] else ['Zeitplan im installierten Profil deaktiviert; Paket mit aktiviertem Zeitplan installieren.']
     registration=Path(config['home'])/'Library/LaunchAgents'/f'{LABEL}.plist'
     last_error=None
     error_path=Path(config['state_dir'])/'scheduler-error.json'
@@ -79,7 +81,7 @@ def report(profile_path, *, now=None, scenario=None, deployment=None):
             'interval_seconds':config['schedule']['check_interval_seconds'],
             'max_daily_attempts':config['retry']['max_daily_attempts'],
             'paused':bool(control and control['paused']),'registered':registered,
-            'can_manage':can_manage,'can_pause':installed.get('can_check') is True and scenario is None,'reasons':installed.get('profile_issues',[])+installed.get('reasons',[])+([state_error] if state_error else []),
+            'can_manage':can_manage,'can_pause':installed.get('can_check') is True and scenario is None,'reasons':schedule_reasons+installed.get('profile_issues',[])+installed.get('reasons',[])+([state_error] if state_error else []),
             'decision':decision,'journal_decision':journal['last_decision'],
             'conditions_assumed':True,
             'last_error':last_error,'note':'Merlin: Original-Tagesmarker und ein Retry; Vorschau ohne Hardware-/Netzprüfung.'}

@@ -1,14 +1,43 @@
 import AppKit
 import SwiftUI
+import Carbon
+
+@MainActor
+final class BackupAppDelegate: NSObject, NSApplicationDelegate {
+    static weak var model: AppModel?
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(openScheduledURL(_:withReplyEvent:)), forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
+    }
+    @objc func openScheduledURL(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {
+        guard let text = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue,
+              let url = URL(string: text) else { return }
+        Self.model?.handleScheduledURL(url)
+    }
+}
+
 
 @main
 struct MacBorgBackupApp: App {
+    @NSApplicationDelegateAdaptor(BackupAppDelegate.self) private var appDelegate
     @StateObject private var model: AppModel
     init() {
         let model = AppModel(projectURL: AppModel.locateProject())
         _model = StateObject(wrappedValue: model)
+        BackupAppDelegate.model = model
         // Explicit offscreen preview of the same SwiftUI view used by the app.
         let args = CommandLine.arguments
+        // Local diagnostic entry points use the same permission identity as normal GUI actions.
+        if args.contains("--run-connection-check") || args.contains("--run-snapshot-test") {
+            let action: EngineAction = args.contains("--run-snapshot-test") ? .dryRun : .check
+            Task { @MainActor in
+                model.startEngine(action)
+                await Task.yield()
+                while model.busy || model.assessing {
+                    try? await Task.sleep(for: .milliseconds(300))
+                }
+                NSApplication.shared.terminate(nil)
+            }
+        }
         if args.contains("--show-assistant") { model.section = .assistant }
         if args.contains("--show-setup") { model.section = .setup }
         if args.contains("--show-automation") { model.section = .automation }

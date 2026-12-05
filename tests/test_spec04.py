@@ -203,7 +203,7 @@ class ManagementTests(unittest.TestCase):
         with patch('macborg.automation.load',return_value=self.c):return manage(self.profile,action,runner=self.command,readiness={'can_backup':True},home=self.root/'home',**kw)
     def agent_path(self):return self.root/'home/Library/LaunchAgents'/f'{LABEL}.plist'
     def test_definition_user_only(self):
-        p=launch_agent(self.c);self.assertEqual(p['ProgramArguments'][-1],'run');self.assertNotIn('UserName',p);self.assertEqual(p['StartInterval'],900);self.assertTrue(p['RunAtLoad'])
+        p=launch_agent(self.c);self.assertEqual(p['ProgramArguments'][-1],'macborgbackup://scheduled-check');self.assertNotIn('UserName',p);self.assertEqual(p['StartInterval'],900);self.assertTrue(p['RunAtLoad'])
     def test_register_own_label_only(self):
         self.assertEqual(self.manage('register')['state'],'registered');self.assertTrue(self.agent_path().is_file());self.assertEqual(self.calls[0][1],'bootstrap')
     def test_idempotent_register_no_forced_restart(self):

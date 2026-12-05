@@ -18,6 +18,9 @@ final class AppModel: ObservableObject {
     @Published var commissioning: CommissioningReport?
     @Published var preparingManual = false
     @Published var manualNotice = ""
+    @Published var wakeChecksEnabled = UserDefaults.standard.bool(forKey: "wakeChecksEnabled") {
+        didSet { UserDefaults.standard.set(wakeChecksEnabled, forKey: "wakeChecksEnabled") }
+    }
     @Published var showBackupAuthorization = false
     @Published var showBackupProgress = false
     @Published var backupStartedAt: Date?
@@ -120,6 +123,7 @@ final class AppModel: ObservableObject {
         NSPasteboard.general.setString(logText, forType: .string)
         logNotice = "Erfolgreich abgeschlossen: Protokoll kopiert"
     }
+    private var wakeObserver: AnyCancellable?
     private var child: Process?
     private var demoTask: Task<Void, Never>?
 
@@ -168,6 +172,10 @@ final class AppModel: ObservableObject {
         self.projectURL = projectURL.resolvingSymlinksInPath()
         reloadProfiles()
         refreshStatus()
+        wakeObserver = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in self?.checkAutomaticBackupOnWake() }
+            }
     }
 
     static func locateProject() -> URL {
@@ -348,12 +356,9 @@ final class AppModel: ObservableObject {
                 commissioning = value
                 manualNotice = value.canStart ? "Erfolgreich abgeschlossen" : "Fehlgeschlagen: " + value.issues.joined(separator: "; ")
                 if open {
-                    let expected = projectURL.appendingPathComponent("releases/Start-\(host)-Manual.command").resolvingSymlinksInPath()
-                    guard value.canStart, let launch = value.launchPath,
-                          URL(fileURLWithPath: launch).resolvingSymlinksInPath() == expected,
-                          expected.path.hasPrefix(projectURL.path + "/releases/") else { throw EngineCommandError.notAuthorized }
-                    guard NSWorkspace.shared.open(expected) else { throw EngineCommandError.notAuthorized }
-                    manualNotice = "Die Paketinstallation wurde im Terminal geöffnet. Tests und Backups startest du anschließend separat in der GUI."
+                    guard value.canStart else { throw EngineCommandError.notAuthorized }
+                    manualNotice = try await Self.runUtility(executable: pythonURL, arguments: ["-I", projectURL.appendingPathComponent("installer/install-package.py").path, "--host", host])
+                    await updateReadiness()
                 }
             } catch { manualNotice = "Fehlgeschlagen"; errorMessage = "Manuelle Inbetriebnahme: \(error.localizedDescription)" }
         }
@@ -398,7 +403,27 @@ final class AppModel: ObservableObject {
                 "--config", "/Library/Application Support/MacBorgBackup/config/host.json", action.rawValue]
     }
 
-    func startEngine(_ action: EngineAction) {
+    static func isScheduledURL(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "macborgbackup" && url.host?.lowercased() == "scheduled-check"
+            && (url.path.isEmpty || url.path == "/") && url.query == nil && url.fragment == nil
+            && url.user == nil && url.password == nil && url.port == nil
+    }
+
+    func handleScheduledURL(_ url: URL) {
+        guard Self.isScheduledURL(url) else { return }
+        startEngine(.backup, scheduled: true)
+    }
+
+    static func permitsScheduledCheck(_ plan: AutomationReport) -> Bool {
+        !plan.simulation && plan.enabled && plan.registered && !plan.paused && plan.canManage
+    }
+
+    func checkAutomaticBackupOnWake() {
+        guard wakeChecksEnabled else { return }
+        startEngine(.backup, scheduled: true)
+    }
+
+    func startEngine(_ action: EngineAction, scheduled: Bool = false) {
         guard !preparingManual, !editingProfile, !busy, !assessing else { return }
         Task {
             guard !preparingManual, !editingProfile, !busy, !assessing else { return }
@@ -410,12 +435,18 @@ final class AppModel: ObservableObject {
             }
             do {
                 let process = Process(); process.executableURL = pythonURL
-                process.arguments = try Self.engineArguments(for: action, readiness: readiness)
+                if scheduled {
+                    await updateAutomation()
+                    guard let plan = automation, Self.permitsScheduledCheck(plan) else { return }
+                }
+                var arguments = try Self.engineArguments(for: action, readiness: readiness)
+                if scheduled { arguments[arguments.count - 1] = "run" }
+                process.arguments = arguments
                 process.standardOutput = FileHandle.nullDevice
                 let pipe = Pipe(); process.standardError = pipe
                 try process.run()
                 child = process; busy = true; engineAction = action
-                if action == .backup {
+                if action == .backup && !scheduled {
                     backupPreviousRunID = actualStatus?.runID
                     backupStartedAt = Date(); backupFinishedAt = nil; showBackupProgress = true
                 }

@@ -148,6 +148,18 @@ struct ModelTests {
             do { _ = try AppModel.automationArguments(.register, report: report); throw TestError.failed("disabled plan permitted registration") }
             catch EngineCommandError.notAuthorized { count += 1 }
         }
+        try expect(AppModel.isScheduledURL(URL(string: "macborgbackup://scheduled-check")!), "scheduled URL accepted")
+        for raw in ["https://scheduled-check", "macborgbackup://other", "macborgbackup://scheduled-check/backup", "macborgbackup://scheduled-check?mode=--once", "macborgbackup://user@scheduled-check"] {
+            try expect(!AppModel.isScheduledURL(URL(string: raw)!), "unrelated or parameterized URL rejected")
+        }
+        var scheduled: [String: Any] = ["schema_version":1,"host":"TestMac","simulation":false,"enabled":true,"timezone":"Europe/Berlin","hour":5,"minute":0,"interval_seconds":900,"max_daily_attempts":2,"paused":false,"registered":true,"can_manage":true,"can_pause":true,"reasons":[],"decision":["due":true,"code":"due","reason":"test","checked_at":"2026-12-05T05:00:00Z"],"conditions_assumed":true,"note":"test"]
+        func scheduledPlan() throws -> AutomationReport { try JSONDecoder().decode(AutomationReport.self, from: JSONSerialization.data(withJSONObject: scheduled)) }
+        try expect(try AppModel.permitsScheduledCheck(scheduledPlan()), "registered authorized plan permits scheduled checks")
+        for (field, value) in [("simulation",true),("enabled",false),("registered",false),("paused",true),("can_manage",false)] {
+            let original = scheduled[field]; scheduled[field] = value
+            try expect(try !AppModel.permitsScheduledCheck(scheduledPlan()), "scheduled check refuses \(field)")
+            scheduled[field] = original
+        }
         var rules = EventRules(); rules.lastInterval = 0
         var events = rules.observe(now: 100, day: "2026-12-02", minute: 479, start: 480, interval: 900, lid: false, ready: false, paused: false)
         try expect(!events.contains("calendar"), "not before daily hour")

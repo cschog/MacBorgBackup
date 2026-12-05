@@ -322,7 +322,7 @@ class ReleasePackagingTests(unittest.TestCase):
         template=next(self.expanded.rglob('scheduler.plist'))
         value=__import__('plistlib').loads(template.read_bytes())
         self.assertEqual(value['Label'],'de.macborgbackup.scheduler')
-        self.assertEqual(value['ProgramArguments'][-1],'run')
+        self.assertEqual(value['ProgramArguments'][-1],'macborgbackup://scheduled-check')
         self.assertEqual(value['StartCalendarInterval'],{'Hour':5,'Minute':0})
         self.assertEqual(value['StartInterval'],900)
 

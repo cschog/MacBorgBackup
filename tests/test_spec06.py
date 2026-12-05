@@ -1,5 +1,5 @@
 """Commissioning uses disposable files and injected launchctl/install commands."""
-import hashlib,json,os,shutil,sys,tempfile,unittest
+import hashlib,json,os,shutil,subprocess,sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
@@ -154,6 +154,23 @@ class Spec06Tests(unittest.TestCase):
         c={'host':'ExampleMac','state_dir':str(self.root/'state')};calls=[]
         with patch.object(commissioning,'report',return_value={'can_start':True}),patch.object(commissioning,'package_for',return_value=(c,{'release_id':'test','sha256':'a'*64},self.root/'test.pkg',self.root/'start.command')),patch.object(commissioning,'inspect_installation',return_value={'integrity':True,'release_id':'test'}):
             commissioning.interactive(self.root,'ExampleMac',lambda _:self.fail('Unexpected prompt'),calls.append)
+        self.assertEqual(calls,[])
+    def test_native_install_uses_one_dialog_and_only_installs(self):
+        c={'state_dir':str(self.root/'state')};calls=[]
+        def native(args,**kwargs):
+            calls.append(args);return subprocess.CompletedProcess(args,0,stdout='',stderr='')
+        with patch.object(commissioning,'report',return_value={'can_start':True}),patch.object(commissioning,'package_for',return_value=(c,{'release_id':'test'},self.root/'test.pkg',self.root/'start.command')),patch.object(commissioning,'inspect_installation',return_value={'integrity':False}),patch.object(commissioning,'ensure_quiet') as quiet:
+            commissioning.install_gui(self.root,'Merlin',run=native)
+        quiet.assert_called_once();self.assertEqual(len(calls),1)
+        self.assertEqual(calls[0][:2],['/usr/bin/osascript','-e'])
+        self.assertIn('with administrator privileges',calls[0][2])
+        self.assertIn('/usr/sbin/installer',calls[0][3]);self.assertIn(' activate',calls[0][3])
+        self.assertNotIn('authorize-backup',calls[0][3]);self.assertNotIn('--dry-run',calls[0][3])
+    def test_native_install_readiness_failure_never_prompts(self):
+        calls=[]
+        with patch.object(commissioning,'report',return_value={'can_start':False,'issues':['Invalid package']}):
+            with self.assertRaisesRegex(CommandError,'Invalid package'):
+                commissioning.install_gui(self.root,'Merlin',run=lambda *args,**kwargs:calls.append(args))
         self.assertEqual(calls,[])
     def test_package_excludes_finder_metadata_before_hashing(self):
         import importlib.util

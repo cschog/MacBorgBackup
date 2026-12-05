@@ -1,2 +1,2 @@
 """MacBorgBackup — Merlin reference shell integration, pending acceptance."""
-__version__ = "0.7.2"
+__version__ = "0.7.4"

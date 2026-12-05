@@ -16,7 +16,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'engine/python'))
 sys.path.insert(0,str(ROOT/'installer'))
 from macborg.config import load, operational_issues
-VERSION='0.7.2'
+VERSION='0.7.4'
 
 def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 def write(path,value): path.write_text(json.dumps(value,indent=2,ensure_ascii=False)+'\n')

@@ -103,8 +103,9 @@ class MerlinTests(unittest.TestCase):
         (state/'last-attempt-date').write_text('2026-12-05')
         self.assertFalse(decision(self.config,now)['due'])
         agent=launch_agent(self.config)
+        self.assertEqual(agent['AssociatedBundleIdentifiers'],['de.macborgbackup.preview'])
         self.assertEqual(agent['StartCalendarInterval'],{'Hour':5,'Minute':0})
-        self.assertEqual(agent['StartInterval'],900);self.assertEqual(agent['ProgramArguments'][-1],'run')
+        self.assertEqual(agent['StartInterval'],900);self.assertEqual(agent['ProgramArguments'][-1],'macborgbackup://scheduled-check')
     def test_mail_retains_main_and_fallback_statistics(self):
         mail=module('reference_mail',ROOT/'engine/merlin/mail-client.py')
         log=self.base/'main.log';log.write_text('Archive name: Merlin-main\nNumber of files: 28\nThis archive: 20 GB 10 GB 1 GB\n===== AUTOMATISCHE NACHSICHERUNG =====\nArchive name: Merlin-Fallback\nNumber of files: 1\nVERIFIZIERT: example\n')

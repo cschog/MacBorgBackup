@@ -58,7 +58,14 @@ docker_before_backup() {
 docker_after_backup() {
     [[ "$DOCKER_RESTORE_NEEDED" == 1 ]] || return 0
     echo 'Docker wird nach der Sicherung wieder gestartet.'
-    docker_user desktop start --timeout 120 || return 2
+    # Launch hidden and without taking focus; do not open the Docker dashboard.
+    /usr/bin/sudo -H -u "$BACKUP_USER" /usr/bin/open -gj -a /Applications/Docker.app || return 2
+    local ready=0 startup_attempt
+    for ((startup_attempt=0; startup_attempt<60; startup_attempt++)); do
+        if docker_user info >/dev/null 2>&1; then ready=1; break; fi
+        /bin/sleep 2
+    done
+    [[ "$ready" == 1 ]] || { echo 'Docker nach 120 Sekunden nicht bereit.' >&2; return 2; }
     local name state attempt
     for name in "${DOCKER_RUNNING_BEFORE[@]-}"; do
         [[ -n "$name" ]] || continue

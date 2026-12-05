@@ -4,7 +4,7 @@ macOS-/BorgBackup-Engine mit nativer SwiftUI-Menüleisten-App.
 
 ## Aktueller Entwicklungsstand
 
-GUI **0.7.3**, geschützte Merlin-Engine **0.7.2**. Die manuelle Sicherung auf Merlin wurde mit Snapshot-Test, neuem Archiv, SHA256-Restore-Stichprobe aus beiden Volumes, Quellabdeckung, Docker-Wiederanlauf, Cleanup und empfangenem Mailbericht geprüft. Die Automatik ist weiterhin deaktiviert; ein regulärer automatischer Lauf und die endgültige Phase-1-Abnahme stehen aus. Dieser Commit ist ein Entwicklungszwischenstand, kein Abnahme-Release.
+GUI und Merlin-Engine **0.7.4** sind für Merlin installiert. Der Zeitplan um 05:00 Uhr mit 15-Minuten-Nachholprüfung ist ausdrücklich freigegeben und registriert. Die manuelle Sicherung auf Merlin wurde mit Snapshot-Test, neuem Archiv, SHA256-Restore-Stichprobe aus beiden Volumes, Quellabdeckung, Docker-Wiederanlauf, Cleanup und empfangenem Mailbericht geprüft. Der erste Zeitplan-Aufruf wurde korrekt vor 05:00 Uhr zurückgestellt; ein vollständiger automatischer Archivlauf und die endgültige Phase-1-Abnahme stehen noch aus. Dieser Commit ist ein Entwicklungszwischenstand, kein Abnahme-Release.
 
 Im Finder `releases/MacBorgBackup Preview.app` öffnen. Die App bleibt im Projektordner.
 
@@ -27,6 +27,6 @@ Das Rechnerprofil unter `config/Merlin` ist lokal und nicht versioniert. Pakete,
 
 ## Dokumentation
 
-[Geprüfter Zwischenstand](docs/MERLIN-CHECKPOINT-2026-12-05.md) · [Bedienung](docs/MERLIN-FIRST-BACKUP.md) · [Phase 1](docs/MERLIN-PHASE1.md) · [Installation](installer/README.md) · [Konfiguration](docs/CONFIGURATION.md) · [Sicherheit](docs/SECURITY.md)
+[Automatik vorbereiten](docs/AUTOMATION-MERLIN.md) · [Geprüfter Zwischenstand](docs/MERLIN-CHECKPOINT-2026-12-05.md) · [Bedienung](docs/MERLIN-FIRST-BACKUP.md) · [Phase 1](docs/MERLIN-PHASE1.md) · [Installation](installer/README.md) · [Konfiguration](docs/CONFIGURATION.md) · [Sicherheit](docs/SECURITY.md)
 
 Historische Spezifikationen und Implementierungsberichte bleiben unter `docs` erhalten. Sie beschreiben teilweise frühere Entwicklungsphasen. Blackpearl und die endgültige V1.0-Abnahme stehen aus. Die Entwicklungs-App und Pakete sind nicht mit einem Apple-Developer-Zertifikat signiert.

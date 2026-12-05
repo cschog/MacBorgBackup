@@ -47,7 +47,6 @@ def report(project,config_path):
                       app_version=review.get('app_version',value['release_id'].split('-')[0]),
                       engine_version=review.get('engine_version'))
         issues=operational_issues(config)
-        if config['schedule']['enabled']:issues.append('Für die erste manuelle Inbetriebnahme muss die neue Automatik deaktiviert sein.')
         if os.getuid()==0 or pwd.getpwuid(os.getuid()).pw_name!=config['user'] or str(Path.home())!=config['home']:issues.append('Dieses Profil gehört zu einem anderen Benutzer.')
         computer=subprocess.run(['/usr/sbin/scutil','--get','ComputerName'],capture_output=True,text=True,timeout=10)
         if computer.returncode or computer.stdout.strip()!=config['host']:issues.append('Dieses Profil gehört zu einem anderen Rechner.')
@@ -118,4 +117,33 @@ def interactive(project,host,input_fn=input,run=run_command):
             print('Die gewählte Version ist bereits installiert und aktiviert.')
         print('Installation abgeschlossen. In der GUI „Einrichtung prüfen“ wählen; Verbindungstest und Snapshot-Test dort separat starten.')
         print('Backup-Freigabe bleibt eine getrennte manuelle Abnahme. Es wurde kein Backup gestartet und keine Automatik geändert.')
+    finally:os.close(fd)
+
+
+def install_gui(project,host,run=subprocess.run):
+    """Install and activate the reviewed package with one native admin dialog."""
+    import shlex
+    project=Path(project).resolve();path=project/'config'/host/'host.json'
+    readiness=report(project,path)
+    if not readiness['can_start']:raise CommandError('; '.join(readiness['issues']))
+    config,value,package,_=package_for(project,path)
+    state=private_directory(config['state_dir'])
+    fd=os.open(state/'commissioning.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    try:
+        import stat
+        info=os.fstat(fd)
+        if info.st_uid!=os.getuid() or not stat.S_ISREG(info.st_mode) or info.st_mode&0o077:raise CommandError('Unsafe commissioning lock')
+        try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:raise CommandError('Eine Inbetriebnahme läuft bereits') from None
+        active=inspect_installation(path)
+        if active['integrity'] and active.get('release_id')==value['release_id']:
+            return 'Die gewählte Version ist bereits installiert und aktiviert.'
+        ensure_quiet(config,Runner())
+        package_for(project,path)
+        protected=INSTALL/'versions'/value['release_id']/'installer/macborg-activate.sh'
+        command=shlex.join(['/usr/sbin/installer','-pkg',str(package),'-target','/'])+' && '+shlex.join(['/bin/bash',str(protected),'activate'])
+        script='on run argv\nreturn do shell script (item 1 of argv) with administrator privileges\nend run'
+        result=run(['/usr/bin/osascript','-e',script,command],capture_output=True,text=True)
+        if result.returncode:raise CommandError('Installation fehlgeschlagen: '+(result.stderr or '').strip(),result.returncode)
+        return 'Paket installiert und aktiviert. Snapshot-Test und persönliche Abnahme sind für diese Version erforderlich. Automatik nicht registriert; kein Backup gestartet.'
     finally:os.close(fd)

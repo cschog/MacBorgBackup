@@ -185,7 +185,7 @@ struct DashboardView: View {
                         .disabled(model.commissioning?.canStart != true || model.preparingManual || model.busy || model.assessing || model.editingProfile)
                     Button(model.preparingManual ? "Wird geprüft …" : "Paket prüfen") { model.refreshCommissioning() }.disabled(model.preparingManual || model.busy)
                 }
-                Text("Öffnet Terminal für die Installation; nur das Administratorpasswort kann erforderlich sein. Keine Tests oder Backups starten automatisch. Die Backup-Abnahme bleibt separat.").font(.caption).foregroundStyle(muted)
+                Text("Installation über den macOS-Passwortdialog. Keine Tests oder Backups starten automatisch. Die Backup-Abnahme bleibt separat.").font(.caption).foregroundStyle(muted)
                 if model.preparingManual { ProgressView("Paketprüfung wird ausgeführt …") }
                 if model.commissioning?.canStart != true { Text("Voraussetzung für den Start: erfolgreich geprüftes Paket und passende Rechner-/Benutzerzuordnung.").font(.caption) }
                 if let report = model.commissioning {
@@ -248,7 +248,7 @@ struct DashboardView: View {
             } else {
                 Text("Noch keine Einrichtungsprüfung durchgeführt.").foregroundStyle(muted)
             }
-            Text("Installation und Pause bisheriger Dienste erfolgen ausschließlich nach deiner Bestätigung im Terminal.").font(.caption).foregroundStyle(muted).lineSpacing(4)
+            Text("Die Installation benötigt eine macOS-Administratorbestätigung. Vorhandene Backup-Dienste werden dabei nicht verändert.").font(.caption).foregroundStyle(muted).lineSpacing(4)
         }
         .onAppear { if !export { model.refreshReadiness(); model.refreshCommissioning() } }
         .confirmationDialog("Manuelles Backup freigeben?", isPresented: $model.showBackupAuthorization) {
@@ -299,7 +299,7 @@ struct DashboardView: View {
                     if !report.enabled { Text("Der Zeitplan startet erst nach vollständiger Einrichtung und ausdrücklicher Aktivierung.").font(.caption).foregroundStyle(muted) }
                 }.padding(24).frame(maxWidth: .infinity, alignment: .leading).background(.white, in: RoundedRectangle(cornerRadius: 16))
                 HStack(spacing: 16) {
-                    infoCard("TAGESLIMIT", symbol: "checkmark.circle", value: "Ein erfolgreicher Lauf", detail: "Manueller Erfolg zählt ebenfalls")
+                    infoCard("TAGESLIMIT", symbol: "checkmark.circle", value: "Ein erfolgreicher Lauf", detail: "Manuelle Backups bleiben separat")
                     infoCard("WIEDERHOLUNGEN", symbol: "arrow.clockwise", value: "Max. \(report.maxDailyAttempts) Versuche", detail: "Keine Wiederholung bei Warnungen")
                     infoCard("RUHEZUSTAND", symbol: "moon", value: "Beim Aufwachen prüfen", detail: "Keine dauerhaften Energieänderungen")
                 }
@@ -318,6 +318,11 @@ struct DashboardView: View {
                         if let last = report.journalDecision { Text("Letzte Automatikentscheidung: \(last.reason)").font(.caption).foregroundStyle(muted) }
                         ForEach(report.reasons, id: \.self) { Text("• " + $0).font(.caption).foregroundStyle(muted) }
                     }
+                    Toggle("Beim Aufwachen zusätzlich auf fälliges Backup prüfen", isOn: $model.wakeChecksEnabled)
+                        .disabled(model.busy || model.planning)
+                    Text("Gilt, solange die Menüleisten-App läuft. Uhrzeit, Pause und Tageslimit gelten auch beim Aufwachen; der 15-Minuten-Takt bleibt unabhängig davon aktiv.").font(.caption).foregroundStyle(muted)
+                    Button("Jetzt auf fälliges Backup prüfen") { model.startEngine(.backup, scheduled: true) }
+                        .disabled(!report.canManage || !report.registered || report.paused || model.busy || model.planning)
                     if let error = report.lastError { Label("Letzter Automatikfehler: " + error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange) }
                     Text(report.note).font(.caption).foregroundStyle(muted).lineSpacing(4)
                 }
