@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import plistlib
 import re
 import shutil
 import shlex
@@ -16,7 +17,8 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'engine/python'))
 sys.path.insert(0,str(ROOT/'installer'))
 from macborg.config import load, operational_issues
-VERSION='0.7.4'
+VERSION='0.7.7'
+APP_VERSION=plistlib.loads((ROOT/'app/Info.plist').read_bytes())['CFBundleShortVersionString']
 
 def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 def write(path,value): path.write_text(json.dumps(value,indent=2,ensure_ascii=False)+'\n')
@@ -84,7 +86,7 @@ def assemble(profile, output, *, strict=False, build_package=True):
                             '--version',VERSION,'--install-location','/',str(package)],check=True)
             write(package.with_suffix('.review.json'),{'schema_version':1,'package':package.name,'sha256':digest(package),
                                                       'release_id':release_id,'operational_ready':not issues,'issues':issues,
-                                                      'app_version':VERSION,'engine_version':__import__('macborg',fromlist=['__version__']).__version__,
+                                                      'app_version':APP_VERSION,'engine_version':__import__('macborg',fromlist=['__version__']).__version__,
                                                       'signed':False,'installs_only':str(destination.relative_to(payload)),
                                                       'activation':'not performed; explicit protected activation required'})
             launcher=output/('Start-'+config['host']+'-Manual.command')

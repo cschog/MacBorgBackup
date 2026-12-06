@@ -15,7 +15,7 @@ from .system import CommandError
 LABEL='de.macborgbackup.scheduler'
 
 def agent_arguments():
-    return ['/usr/bin/open', '-gj', '-b', 'de.macborgbackup.preview', 'macborgbackup://scheduled-check']
+    return ['/opt/homebrew/bin/python3','-I',str(INSTALL/'engine/python/macborg-wake-dispatch.py')]
 
 def launch_agent(config):
     # Original Merlin launchd cadence. No replacement event watcher is required.
@@ -84,7 +84,8 @@ def report(profile_path, *, now=None, scenario=None, deployment=None):
             'can_manage':can_manage,'can_pause':installed.get('can_check') is True and scenario is None,'reasons':schedule_reasons+installed.get('profile_issues',[])+installed.get('reasons',[])+([state_error] if state_error else []),
             'decision':decision,'journal_decision':journal['last_decision'],
             'conditions_assumed':True,
-            'last_error':last_error,'note':'Merlin: Original-Tagesmarker und ein Retry; Vorschau ohne Hardware-/Netzprüfung.'}
+            'wake':__import__('macborg.wake_schedule',fromlist=['describe']).describe(config),
+            'last_error':last_error,'note':('Merlin: täglich geplanter Wecktermin; geschlossen nur am Netzteil. ' if config['schedule'].get('wake_system',False) else '')+(f"Akku bei offenem Deckel: mindestens {config['schedule']['minimum_battery_percent']} %. " if config['schedule'].get('minimum_battery_percent',0) else '')+'Original-Tagesmarker und ein Retry; Vorschau ohne Hardware-/Netzprüfung.'}
 
 def manage(config_path, action, *, runner=None, readiness=None, home=None):
     if action not in ('register','unregister','pause','resume'):raise CommandError('Unknown automation action')
@@ -99,10 +100,15 @@ def manage(config_path, action, *, runner=None, readiness=None, home=None):
     agents=Path(home or config['home'])/'Library/LaunchAgents'
     path=agents/(LABEL+'.plist')
     run=runner or (lambda args:subprocess.run(args,capture_output=True,timeout=30).returncode)
+    from .wake_schedule import configure
     if action in ('pause','resume'):
+        if action=='resume':configure(config,available,True)
         # Separate control lock permits pause while a backup holds the engine lock.
         controls=private_directory(state/'controls')
         with lock(controls):atomic_json(state/'automation-control.json',{'schema_version':1,'paused':action=='pause'})
+        if action=='pause':
+            try:configure(config,available,False)
+            except CommandError as exc:raise CommandError('Backups sind pausiert. '+str(exc))
         return {'state':'paused' if action=='pause' else 'resumed','active_backup':'not interrupted'}
     with lock(state):
         if path.is_symlink():raise CommandError('LaunchAgent symlink rejected')
@@ -111,11 +117,13 @@ def manage(config_path, action, *, runner=None, readiness=None, home=None):
             if existing.get('Label')!=LABEL or existing.get('ProgramArguments')!=agent_arguments():
                 raise CommandError('Existing unmanaged agent will not be overwritten')
         if action=='unregister':
+            configure(config,available,False)
             if path.exists():
                 result=run(['/bin/launchctl','bootout',f'gui/{os.getuid()}/{LABEL}'])
                 if result:raise CommandError('Could not unload own agent; file retained')
                 path.unlink()
             return {'state':'unregistered'}
+        if not (read_control(config['state_dir']) or {}).get('paused',False):configure(config,available,True)
         if path.exists():
             # Idempotent registration: do not terminate/reload a potentially active watcher.
             if plistlib.loads(path.read_bytes())==launch_agent(config):

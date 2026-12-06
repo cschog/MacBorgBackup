@@ -90,6 +90,18 @@ class MerlinTests(unittest.TestCase):
         self.assertEqual(caught.exception.code,1)
         self.assertIn('Warnungen',str(caught.exception))
         self.assertNotIn('Schritt fehlgeschlagen',str(caught.exception))
+    def test_timeout_is_visible_in_warnings(self):
+        status={'mode':'run','warnings':[]}
+        shell_adapter.consume(status,'ZEITLIMIT: Borg-Repository nach spätestens 120 Sekunden beendet.\n')
+        self.assertEqual(len(status['warnings']),1)
+    def test_deferred_summary_does_not_claim_success(self):
+        summary=shell_adapter.result_summary({'exit_code':0,'deferred':True,'error':'Deckel geschlossen.'})
+        self.assertIn('zurückgestellt',summary);self.assertIn('Kein Archiv erstellt',summary)
+        self.assertNotIn('ohne Fehler',summary)
+    def test_lid_guard_is_rendered(self):
+        self.config['schedule']['require_open_lid']=True;self.save()
+        render(self.config,self.profile/'host.json',self.profile)
+        self.assertIn('SCHEDULE_REQUIRE_OPEN_LID=1', (self.profile/'core-profile.sh').read_text())
     def test_skip_is_not_backup_success(self):
         status={'mode':'run','warnings':[]};shell_adapter.consume(status,'[date] Übersprungen: Heute bereits versucht.\n')
         self.assertTrue(status['deferred'])
@@ -105,7 +117,7 @@ class MerlinTests(unittest.TestCase):
         agent=launch_agent(self.config)
         self.assertEqual(agent['AssociatedBundleIdentifiers'],['de.macborgbackup.preview'])
         self.assertEqual(agent['StartCalendarInterval'],{'Hour':5,'Minute':0})
-        self.assertEqual(agent['StartInterval'],900);self.assertEqual(agent['ProgramArguments'][-1],'macborgbackup://scheduled-check')
+        self.assertEqual(agent['StartInterval'],900);self.assertEqual(agent['ProgramArguments'][-1],'/Library/Application Support/MacBorgBackup/engine/python/macborg-wake-dispatch.py')
     def test_mail_retains_main_and_fallback_statistics(self):
         mail=module('reference_mail',ROOT/'engine/merlin/mail-client.py')
         log=self.base/'main.log';log.write_text('Archive name: Merlin-main\nNumber of files: 28\nThis archive: 20 GB 10 GB 1 GB\n===== AUTOMATISCHE NACHSICHERUNG =====\nArchive name: Merlin-Fallback\nNumber of files: 1\nVERIFIZIERT: example\n')
@@ -160,6 +172,7 @@ elif name=='umount':sys.exit(int(os.environ['UNMOUNT_CODE']))
         source=source.replace('/usr/bin/sudo',str(tools/'sudo')).replace('/sbin/umount',str(tools/'umount'))
         source=source.replace('export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin"', 'export PATH="'+str(tools)+':/usr/bin:/bin:/usr/sbin:/sbin"')
         (engine/'snapshot.sh').write_text(source)
+        shutil.copytree(ROOT/'engine/python',engine.parent/'python',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
         (engine/'config-backup.sh').write_text('#!/bin/bash\necho configuration-backup\n')
         (engine/'docker.sh').write_text('docker_before_backup() { echo docker-stop; }\ndocker_after_backup() { echo docker-start; }\n')
         root=self.base/'snapshot';lock=self.base/'backup-lock';socket=self.base/'socket'

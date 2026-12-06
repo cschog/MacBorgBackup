@@ -86,6 +86,8 @@ def load(path):
         require('timezone' in config['schedule'], 'Enabled automation requires an explicit timezone')
         try: ZoneInfo(config['schedule']['timezone'])
         except (ValueError, ZoneInfoNotFoundError): raise ConfigError('Unknown schedule timezone') from None
+    require(not config['schedule'].get('allow_closed_lid_on_ac',False) or config['schedule'].get('require_open_lid',False), 'Closed-lid AC exception requires lid checking')
+    require(not config['schedule'].get('minimum_battery_percent',0) or config['schedule'].get('require_open_lid',False), 'Battery threshold requires lid checking')
     # Includes are a second, human-readable declaration; disagreement is an error.
     includes = read_rules(path.parent / 'includes.txt')
     expected = [str(PurePosixPath(v['mountpoint']) / s) for v in config['volumes'] for s in v['sources']]

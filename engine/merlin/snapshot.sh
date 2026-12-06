@@ -89,7 +89,7 @@ echo "===== LEGOLAS PRÜFEN ====="
     -u BORG_SECURITY_DIR \
     "BORG_RSH=/usr/bin/ssh -S $SOCKET -o ControlMaster=no -o BatchMode=yes" \
     "BORG_PASSCOMMAND=/usr/bin/security find-generic-password -a $BACKUP_USER -s $KEYCHAIN_SERVICE -w" \
-    "$BORG" info "$REPO" >/dev/null
+    "$PYTHON" "$BASE/engine/python/macborg-preflight.py" --seconds 120 --label "Snapshot-Repository-Vorprüfung" -- "$BORG" info "$REPO" >/dev/null
 
 mkdir "$LOCK" || {
     echo "Backup-Sperre vorhanden – Abbruch."

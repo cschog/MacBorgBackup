@@ -272,6 +272,17 @@
         },
         "require_open_lid": {
           "type": "boolean"
+        },
+        "allow_closed_lid_on_ac": {
+          "type": "boolean"
+        },
+        "wake_system": {
+          "type": "boolean"
+        },
+        "minimum_battery_percent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
         }
       }
     },

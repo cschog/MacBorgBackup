@@ -18,6 +18,12 @@ log() {
     printf '[%s] %s\n' "$(date '+%F %T')" "$*"
 }
 
+bounded() {
+    local seconds="$1" label="$2"
+    shift 2
+    "$PYTHON" "$BASE/engine/python/macborg-preflight.py" --seconds "$seconds" --label "$label" -- "$@"
+}
+
 skip() {
     log "Übersprungen: $1"
     exit 0
@@ -37,14 +43,6 @@ LOCK="$STATE/running"
 mkdir "$LOCK" 2>/dev/null || skip "Bereits ein Start aktiv."
 trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
 
-# Wartende Mailberichte unabhängig vom Backup erneut versenden.
-# Fehler verhindern den regulären Backup-Ablauf nicht.
-if [[ "$MAIL_ENABLED" == 1 ]] && ! "$PYTHON" \
-    "$BASE/engine/merlin/mail-client.py" \
-    --machine "$HOST" --flush; then
-    log "Mail-Outbox konnte noch nicht vollständig versendet werden."
-fi
-
 TODAY="$(date +%F)"
 HOUR="$(date +%H)"
 
@@ -52,9 +50,17 @@ if [[ "$MODE" == "run" ]]; then
     [[ "$SCHEDULE_ENABLED" == 1 ]] || skip "Automatik im Profil deaktiviert."
     (( 10#$HOUR * 60 + 10#$(date +%M) >= SCHEDULE_HOUR * 60 + SCHEDULE_MINUTE )) || skip "Vor konfigurierter Startzeit."
 
-    if [[ -f "$STATE/last-attempt-date" ]] &&
-       [[ "$(cat "$STATE/last-attempt-date")" == "$TODAY" ]]; then
-        skip "Heute bereits versucht."
+fi
+
+if [[ ( "$MODE" == run || "$MODE" == --once ) && "${SCHEDULE_REQUIRE_OPEN_LID:-0}" == 1 ]]; then
+    policy=--require-open-lid
+    [[ "${SCHEDULE_ALLOW_CLOSED_ON_AC:-0}" != 1 ]] || policy=--allow-closed-on-ac
+    policy_args=("$policy")
+    [[ "${SCHEDULE_MIN_BATTERY_PERCENT:-0}" == 0 ]] || policy_args+=(--minimum-battery-percent "$SCHEDULE_MIN_BATTERY_PERCENT")
+    if reason=$("$PYTHON" "$BASE/engine/python/macborg-preflight.py" "${policy_args[@]}" 2>&1); then
+        [[ -z "$reason" ]] || log "$reason"
+    else
+        skip "$reason"
     fi
 fi
 
@@ -71,15 +77,35 @@ fi
 [[ ! -d "$BACKUP_LOCK" ]] ||
     skip "Backup läuft bereits."
 
+# Hold idle/system sleep on AC while awake. Lid-close sleep may still override this assertion.
+/usr/bin/caffeinate -i -s -w "${MB_ENGINE_PID:-$$}" >/dev/null 2>&1 &
+
+# Wartende Mailberichte unabhängig vom Backup erneut versenden.
+# Fehler verhindern den regulären Backup-Ablauf nicht.
+if [[ "$MAIL_ENABLED" == 1 ]] && ! bounded 75 "Mail-Outbox" "$PYTHON" \
+    "$BASE/engine/merlin/mail-client.py" \
+    --machine "$HOST" --flush; then
+    log "Mail-Outbox konnte noch nicht vollständig versendet werden."
+fi
+
+# Flush pending reports even after today's backup attempt, but only while eligible/awake.
+if [[ "$MODE" == run ]]; then
+    if [[ -f "$STATE/last-attempt-date" ]] &&
+       [[ "$(cat "$STATE/last-attempt-date")" == "$TODAY" ]]; then
+        skip "Heute bereits versucht."
+    fi
+fi
+
 # Prüfen, ob sudo ohne Passwort für genau diesen Aufruf erlaubt ist.
-if ! /usr/bin/sudo -n -l "$GATEWAY" >/dev/null 2>&1; then
+if ! /usr/bin/sudo -n -l "$GATEWAY" >/dev/null; then
     log "Fehler: Root-Berechtigung fehlt."
     exit 2
 fi
 
 # Zugriff auf Benutzer-Schlüsselbund prüfen.
-if ! /usr/bin/security find-generic-password \
-    -a "$BACKUP_USER" -s "$KEYCHAIN_SERVICE" -w >/dev/null 2>&1; then
+log "Schlüsselbundzugriff wird geprüft (maximal 15 Sekunden)."
+if ! bounded 15 "Schlüsselbund" /usr/bin/security find-generic-password \
+    -a "$BACKUP_USER" -s "$KEYCHAIN_SERVICE" -w >/dev/null; then
     skip "Borg-Passphrase nicht verfügbar."
 fi
 
@@ -99,7 +125,7 @@ notify_backup_unavailable() {
 
     printf 'Backup-Start nicht möglich: %s\n' "$reason" > "$report"
 
-    if "$PYTHON" \
+    if bounded 75 "Fehlermail" "$PYTHON" \
         "$BASE/engine/merlin/mail-client.py" \
         --machine "$HOST" --exit-code 2 --log "$report"; then
         printf '%s\n' "$TODAY" > "$marker"
@@ -123,7 +149,7 @@ fi
 [[ ! -e "$SOCKET" ]] || skip "SSH-Socket bereits vorhanden."
 
 cleanup_ssh() {
-    /usr/bin/ssh -S "$SOCKET" -O exit "$SSH_TARGET" >/dev/null 2>&1 || true
+    bounded 8 "SSH-Cleanup" /usr/bin/ssh -S "$SOCKET" -O exit "$SSH_TARGET" >/dev/null 2>&1 || true
     rm -f "$SOCKET"
 }
 
@@ -131,7 +157,7 @@ trap 'cleanup_ssh; rmdir "$LOCK" 2>/dev/null || true' EXIT
 
 log "SSH-Masterverbindung wird aufgebaut."
 
-if ! /usr/bin/ssh -M -N -f -S "$SOCKET" -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 "$SSH_TARGET"; then
+if ! bounded 25 "SSH-Verbindungsaufbau" /usr/bin/ssh -M -N -f -S "$SOCKET" -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$SSH_TARGET"; then
     log "SSH-Masterverbindung fehlgeschlagen."
     notify_backup_unavailable "Legolas per SSH nicht erreichbar"
     exit 2
@@ -139,10 +165,11 @@ fi
 log "SSH-Masterverbindung erfolgreich."
 
 # Borg verwendet die bereits geöffnete SSH-Verbindung.
-export BORG_RSH="/usr/bin/ssh -S $SOCKET -o ControlMaster=no -o BatchMode=yes"
+export BORG_RSH="/usr/bin/ssh -S $SOCKET -o ControlMaster=no -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3"
 export BORG_PASSCOMMAND="/usr/bin/security find-generic-password -a $BACKUP_USER -s $KEYCHAIN_SERVICE -w"
 
-if ! "$BORG" info "$REPO" >/dev/null; then
+log "Borg-Repository wird geprüft (maximal 120 Sekunden)."
+if ! bounded 120 "Borg-Repository" "$BORG" info "$REPO" >/dev/null; then
     notify_backup_unavailable "Borg-Repository nicht verfügbar"
     skip "Legolas oder Borg-Repository nicht verfügbar."
 fi

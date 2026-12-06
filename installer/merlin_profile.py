@@ -22,8 +22,8 @@ def render(config, profile, destination):
         raise ValueError('Phase 1 retains one retry after a severe error')
     if config['backup']['files_cache'] != 'default':
         raise ValueError('Phase 1 retains the original Borg default file cache; use files_cache=default')
-    if not config.get('config_backup',{}).get('enabled') or config['schedule'].get('require_open_lid',False):
-        raise ValueError('Phase 1 retains configuration backup and the original Merlin desktop schedule')
+    if not config.get('config_backup',{}).get('enabled'):
+        raise ValueError('Phase 1 requires configuration backup')
     if config['retry']['interval_seconds'] != config['schedule']['check_interval_seconds']:
         raise ValueError('Original retry runs at the next launchd check interval')
     root='/private/tmp/merlin-borg' # Keep original excludes and fallback paths stable.
@@ -36,6 +36,10 @@ def render(config, profile, destination):
         LOG_DIR=config['log_dir'], EXPECTED_SOURCES=sum(len(v['sources']) for v in volumes), DOCKER=config['programs']['docker'],
         DOCKER_ENABLED=int(config['docker']['mode']!='disabled'), DOCKER_DATABASE=next(iter(config['docker']['dependency_order']),''),
         AGENT_STATE=config['state_dir']+'/original-agent', SCHEDULE_ENABLED=int(config['schedule']['enabled']),
+        SCHEDULE_REQUIRE_OPEN_LID=int(config['schedule'].get('require_open_lid',False)),
+        SCHEDULE_ALLOW_CLOSED_ON_AC=int(config['schedule'].get('allow_closed_lid_on_ac',False)),
+        SCHEDULE_WAKE_SYSTEM=int(config['schedule'].get('wake_system',False)),
+        SCHEDULE_MIN_BATTERY_PERCENT=config['schedule'].get('minimum_battery_percent',0),
         SCHEDULE_HOUR=config['schedule']['hour'], SCHEDULE_MINUTE=config['schedule']['minute'],
         CONFIG_BACKUP_DEST=home+'/.config/merlin-borg', LEGACY_BASE='/Library/Application Support/MerlinBorg',
         PYTHON='/opt/homebrew/bin/python3', GATEWAY='/Library/Application Support/MacBorgBackup/bin/macborg-snapshot',

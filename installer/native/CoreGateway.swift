@@ -6,7 +6,7 @@ func die(_ text: String, _ code: Int32) -> Never {
     exit(code)
 }
 let args = CommandLine.arguments
-let actions = ["backup", "dry-run", "probe"]
+let actions = ["backup", "dry-run", "probe", "wake-enable", "wake-disable"]
 func hex(_ s: String, count: Int) -> Bool {
     s.utf8.count == count && s.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
 }

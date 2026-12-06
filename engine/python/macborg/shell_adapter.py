@@ -21,7 +21,7 @@ def consume(status, line):
         status['archive']=line.split(': ',1)[1].strip()
     if 'Übersprungen:' in line:
         status['deferred']=True;status['error']=line.split('Übersprungen:',1)[1].strip()
-    if line.startswith(('WARNUNG:', 'Docker: WARNUNG', 'Borg: WARNUNGEN')):
+    if line.startswith(('WARNUNG:', 'Docker: WARNUNG', 'Borg: WARNUNGEN', 'ZEITLIMIT:')):
         status['warnings'].append(line.strip())
     if line.startswith('Archive name: ') and status.get('phase') == 'borg':
         status['archive_created']=True
@@ -34,6 +34,8 @@ def consume(status, line):
 
 def result_summary(status):
     code=status['exit_code']
+    if status.get('deferred') and not status.get('archive_created'):
+        return 'Backup zurückgestellt: '+status.get('error','Voraussetzungen noch nicht erfüllt.')+' Kein Archiv erstellt.'
     if code == 1:
         message='Lauf mit Warnungen beendet (Code 1); keine automatische Freigabe.'
     elif code == 0:
@@ -67,6 +69,7 @@ def execute(config, config_path, mode, *, config_digest, release_id, runtime_che
         # No shell interpolation; the installed, protected shell profile is the only configuration.
         environment={k:v for k,v in os.environ.items() if not k.startswith(('BORG_', 'MB_', 'DYLD_', 'PYTHON')) and k not in ('BASH_ENV','ENV','CDPATH','SHELLOPTS','BASHOPTS')}
         environment['RUN_TOKEN']=token
+        environment['MB_ENGINE_PID']=str(os.getpid())
         environment['PATH']='/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin'
         environment['TZ']=config['schedule']['timezone']
         command=['/bin/bash',str(Path(__file__).resolve().parents[2]/'merlin/agent.sh'),mode]
