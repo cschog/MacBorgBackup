@@ -33,6 +33,9 @@ struct BackupStatus: Decodable, Sendable {
     let host: String
     let mode: String
     let phase: String
+    let releaseID: String?
+    let configDigest: String?
+    let resultStatus: String?
     let exitCode: Int?
     let startedAt: String?
     let finishedAt: String?
@@ -47,6 +50,8 @@ struct BackupStatus: Decodable, Sendable {
     let summary: String?
     enum CodingKeys: String, CodingKey {
         case host, mode, phase, archive, progress, simulation, warnings, error, deferred, summary
+        case releaseID = "release_id", configDigest = "config_digest"
+        case resultStatus = "result_status"
         case schemaVersion = "schema_version", runID = "run_id", exitCode = "exit_code"
         case startedAt = "started_at", finishedAt = "finished_at", mainLog = "main_log", fallbackLog = "fallback_log"
     }
@@ -62,6 +67,7 @@ struct BackupStatus: Decodable, Sendable {
         if exitCode == 130 || exitCode == 143 { return "Abgebrochen" }
         if mode == "--check" { return exitCode == 0 ? "Verbindung geprüft" : exitCode == 1 ? "Prüfung mit Warnung" : "Verbindungsprüfung fehlgeschlagen" }
         if mode == "--dry-run" { return exitCode == 0 ? "Snapshot-Test bestätigt" : exitCode == 1 ? "Snapshot-Test mit Warnung" : "Snapshot-Test fehlgeschlagen" }
+        if exitCode == 1 && resultStatus == "OK_NACHSICHERUNG" { return "OK – nachgesichert" }
         switch exitCode {
         case 0: return "Erfolgreich abgeschlossen"
         case 1: return "Mit Warnung abgeschlossen"

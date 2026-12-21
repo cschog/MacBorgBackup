@@ -1,0 +1,117 @@
+[2026-12-15 05:00:02] Netzteil erkannt; Backup darf starten.
+[2026-12-15 05:00:03] Schlüsselbundzugriff wird geprüft (maximal 15 Sekunden).
+[2026-12-15 05:00:03] Netzwerktest zu Legolas 192.168.100.20:22
+Connection to 192.168.100.20 port 22 [tcp/ssh] succeeded!
+[2026-12-15 05:00:03] TCP-Verbindung zu Legolas erfolgreich.
+[2026-12-15 05:00:03] SSH-Masterverbindung wird aufgebaut.
+[2026-12-15 05:00:03] SSH-Masterverbindung erfolgreich.
+[2026-12-15 05:00:03] Borg-Repository wird geprüft (maximal 120 Sekunden).
+[2026-12-15 05:00:06] Automatische Merlin-Sicherung wird gestartet.
+===== LEGOLAS PRÜFEN =====
+===== KONFIGURATION SICHERN =====
+Backup-Konfiguration erfolgreich aktualisiert.
+===== DOCKER STOPPEN =====
+Docker-Container werden sauber beendet (bis zu 120 Sekunden je Stop).
+zwergpiraten-wordpress
+zwergpiraten-db
+keycloak
+sonarqube-sonarqube-1
+sonarqube-db-1
+✓ Stopping Docker Desktop
+Docker ist vollständig beendet. Die Disk wird jetzt in Ruhe gesichert.
+===== SNAPSHOTS ERSTELLEN =====
+NOTE: local snapshots are considered purgeable and may be removed at any time by deleted(8).
+Created local snapshot with date: 2026-12-15-050023
+===== DOCKER WIEDER STARTEN =====
+Docker wird nach der Sicherung wieder gestartet.
+sonarqube-db-1
+zwergpiraten-wordpress
+zwergpiraten-db
+keycloak
+sonarqube-sonarqube-1
+Docker und die zuvor laufenden Container sind wieder gestartet.
+===== QUELLEN VORBEREITEN =====
+===== BORG backup =====
+Archivname: Merlin-2026-12-15_05-00-37
+Quellen: 28
+Initializing cache transaction: Reading config
+Initializing cache transaction: Reading chunks
+Initializing cache transaction: Reading files
+
+/private/tmp/merlin-borg/Data/Users/chris/Desktop/KanuMonitoring/KanuMonitoring.xcodeproj: scandir: [Errno 60] Operation timed out: 10
+/private/tmp/merlin-borg/Data/Users/chris/Documents/ChatGPT/KanuControl/perf-001-diagnose/.git/index 2: read: [Errno 60] Operation timed out
+
+Saving files cache
+Saving chunks cache
+Saving cache config
+
+------------------------------------------------------------------------------
+Repository: ssh://chris@192.168.100.20/srv/backup10/borg-macs/Merlin
+Archive name: Merlin-2026-12-15_05-00-37
+Archive fingerprint: b9c0e82f408186c9f3c2e20c074edbcc456e94e888c3b26ef733da5dcaca1355
+Time (start): Tue, 2026-12-15 05:00:38
+Time (end):   Tue, 2026-12-15 05:03:28
+Duration: 2 minutes 50.41 seconds
+Number of files: 658790
+Utilization of max. archive size: 0%
+------------------------------------------------------------------------------
+                       Original size      Compressed size    Deduplicated size
+This archive:              817.16 GB            801.78 GB            508.12 MB
+All archives:               40.02 TB             34.90 TB              1.32 TB
+
+                       Unique chunks         Total chunks
+Chunk index:                 1772274             41894067
+------------------------------------------------------------------------------
+Borg: WARNUNGEN – Logauswertung erforderlich.
+Archive name: Merlin-2026-12-15_05-00-37
+Archive fingerprint: b9c0e82f408186c9f3c2e20c074edbcc456e94e888c3b26ef733da5dcaca1355
+Comment: 
+Hostname: mbp
+Username: chris
+Time (start): Tue, 2026-12-15 05:00:38
+Time (end): Tue, 2026-12-15 05:03:28
+Duration: 2 minutes 50.41 seconds
+Number of files: 658790
+Working Directory: /
+Command line: /opt/homebrew/bin/borg create --one-file-system --compression lz4 --checkpoint-interval 600 --exclude-from '/Library/Application Support/MacBorgBackup/config/core-excludes.txt' --stats --progress ssh://chris@192.168.100.20/srv/backup10/borg-macs/Merlin::Merlin-2026-12-15_05-00-37 /private/tmp/merlin-borg/Data/./Users/chris/.config /private/tmp/merlin-borg/Data/./Users/chris/.gitconfig /private/tmp/merlin-borg/Data/./Users/chris/.ssh /private/tmp/merlin-borg/Data/./Users/chris/Cloud /private/tmp/merlin-borg/Data/./Users/chris/Desktop /private/tmp/merlin-borg/Data/./Users/chris/docker /private/tmp/merlin-borg/Data/./Users/chris/Documents /private/tmp/merlin-borg/Data/./Users/chris/Downloads /private/tmp/merlin-borg/Data/./Users/chris/homeassistant /private/tmp/merlin-borg/Data/./Users/chris/kc /private/tmp/merlin-borg/Data/./Users/chris/Movies /private/tmp/merlin-borg/Data/./Users/chris/Music '/private/tmp/merlin-borg/Data/./Users/chris/My Albums' /private/tmp/merlin-borg/Data/./Users/chris/Pictures /private/tmp/merlin-borg/Data/./Users/chris/Postman /private/tmp/merlin-borg/./Volumes/Merlin_Daten /private/tmp/merlin-borg/Data/./Users/chris/Library/Mail /private/tmp/merlin-borg/Data/./Users/chris/Library/Preferences /private/tmp/merlin-borg/Data/./Users/chris/Library/Keychains '/private/tmp/merlin-borg/Data/./Users/chris/Library/Application Support/AddressBook' '/private/tmp/merlin-borg/Data/./Users/chris/Library/Application Support/Signal' '/private/tmp/merlin-borg/Data/./Users/chris/Library/Application Support/Code' '/private/tmp/merlin-borg/Data/./Users/chris/Library/Application Support/Codex' '/private/tmp/merlin-borg/Data/./Users/chris/Library/Application Support/pgAdmin 4' /private/tmp/merlin-borg/Data/./Users/chris/Library/Containers/com.apple.mail /private/tmp/merlin-borg/Data/./Users/chris/Library/Containers/com.microsoft.onenote.mac '/private/tmp/merlin-borg/Data/./Users/chris/Library/Group Containers/group.com.apple.contacts' '/private/tmp/merlin-borg/Data/./Users/chris/Library/Group Containers/UBF8T346G9.Office'
+Utilization of maximum supported archive size: 0%
+------------------------------------------------------------------------------
+                       Original size      Compressed size    Deduplicated size
+This archive:              817.16 GB            801.78 GB            508.12 MB
+All archives:               40.02 TB             34.90 TB              1.32 TB
+
+                       Unique chunks         Total chunks
+Chunk index:                 1772274             41894067
+Gesamtergebnis: 1
+===== AUTOMATISCHE NACHSICHERUNG =====
+===== MERLIN BORG FALLBACK =====
+Rückfallkandidaten: 1
+Andere Fehler: 0
+KANDIDAT: /Users/chris/Documents/ChatGPT/KanuControl/perf-001-diagnose/.git/index 2
+===== GROESSEN- UND LESEPRUEFUNG =====
+GEPRUEFT: 305125 Bytes: /Users/chris/Documents/ChatGPT/KanuControl/perf-001-diagnose/.git/index 2
+Fallback-Datenumfang: 305125 Bytes
+Hauptarchiv: Merlin-2026-12-15_05-00-37
+===== FALLBACK-ARCHIV: Merlin-Fallback-2026-12-15_05-00-37 =====
+------------------------------------------------------------------------------
+Repository: ssh://chris@192.168.100.20/srv/backup10/borg-macs/Merlin
+Archive name: Merlin-Fallback-2026-12-15_05-00-37
+Archive fingerprint: a7fd833067db2045a3020d3b69a19c3e356b28f67c79a8ae72f403558559ea96
+Time (start): Tue, 2026-12-15 05:03:42
+Time (end):   Tue, 2026-12-15 05:03:43
+Duration: 1.40 seconds
+Number of files: 1
+Utilization of max. archive size: 0%
+------------------------------------------------------------------------------
+                       Original size      Compressed size    Deduplicated size
+This archive:              305.12 kB            129.88 kB            129.88 kB
+All archives:               40.02 TB             34.90 TB              1.32 TB
+
+                       Unique chunks         Total chunks
+Chunk index:                 1772277             41894070
+------------------------------------------------------------------------------
+===== WIEDERHERSTELLUNG PRÜFEN =====
+VERIFIZIERT: /Users/chris/Documents/ChatGPT/KanuControl/perf-001-diagnose/.git/index 2
+Verifiziert: 1/1
+Andere, nicht behobene Fehler: 0
+Fallback-Archiv: Merlin-Fallback-2026-12-15_05-00-37

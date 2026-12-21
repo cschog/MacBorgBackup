@@ -34,6 +34,8 @@ def consume(status, line):
 
 def result_summary(status):
     code=status['exit_code']
+    if status.get('result_status') == 'OK_NACHSICHERUNG':
+        return 'OK – nachgesichert. ' + status['live_fallback_note']
     if status.get('deferred') and not status.get('archive_created'):
         return 'Backup zurückgestellt: '+status.get('error','Voraussetzungen noch nicht erfüllt.')+' Kein Archiv erstellt.'
     if code == 1:
@@ -92,6 +94,10 @@ def execute(config, config_path, mode, *, config_digest, release_id, runtime_che
                 if code == 1 and not status['warnings']:
                     status['warnings'].append('Shell-Kern meldet Warnungsstatus 1; Hauptprotokoll prüfen.')
                 if code>=2:status.setdefault('error','Shell-Kern beendet mit Status '+str(code)+'; Hauptprotokoll prüfen.')
+                from .result import evaluate
+                log.flush()
+                if mode in ('run', '--once'):
+                    status.update(evaluate(Path(status['main_log']).read_text(), code))
                 status['summary']=result_summary(status)
                 log.write('Ergebnis: '+status['summary']+'\n')
                 print('Ergebnis: '+status['summary'],flush=True)

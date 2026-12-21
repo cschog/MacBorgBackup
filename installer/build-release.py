@@ -17,7 +17,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'engine/python'))
 sys.path.insert(0,str(ROOT/'installer'))
 from macborg.config import load, operational_issues
-VERSION='0.7.7'
+VERSION='0.7.9'
 APP_VERSION=plistlib.loads((ROOT/'app/Info.plist').read_bytes())['CFBundleShortVersionString']
 
 def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -81,6 +81,9 @@ def assemble(profile, output, *, strict=False, build_package=True):
         destination.parent.mkdir(parents=True);shutil.copytree(version,destination)
         package=output/f'MacBorgBackup-{config["host"]}-{release_id}.pkg'
         if build_package:
+            gui_launcher=output/'Start-MacBorgBackup.command'
+            shutil.copyfile(ROOT/'app/Tools/Start-MacBorgBackup.command',gui_launcher)
+            gui_launcher.chmod(0o755)
             subprocess.run(['/usr/bin/pkgbuild','--root',str(payload),'--ownership','recommended',
                             '--identifier','de.macborgbackup.engine.'+re.sub(r'[^a-z0-9.-]','-',config['host'].lower())+'.r'+seed,
                             '--version',VERSION,'--install-location','/',str(package)],check=True)

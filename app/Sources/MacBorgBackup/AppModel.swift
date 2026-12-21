@@ -49,6 +49,8 @@ final class AppModel: ObservableObject {
     @Published var section: AppSection = .overview
     @Published var scenario: DemoScenario = .success
     @Published var demoStatus: BackupStatus?
+    @Published var snapshotTestStatus: BackupStatus?
+    @Published var snapshotTestDiagnostic = ""
     @Published var actualStatus: BackupStatus?
     @Published var inspection: Inspection?
     @Published var busy = false
@@ -211,7 +213,59 @@ final class AppModel: ObservableObject {
         if section == .assistant { profileAction("read") }
     }
 
+    var snapshotTestReceiptURL: URL {
+        let safeHost = selectedHost.replacingOccurrences(of: "/", with: "_")
+        return projectURL.appendingPathComponent("app/Logs/SnapshotTests").appendingPathComponent(safeHost + ".json")
+    }
+
+    static func snapshotTestPassed(_ status: BackupStatus, release: String?, digest: String?) -> Bool {
+        status.mode == "--dry-run" && status.phase == "finished" && status.exitCode == 0
+            && status.simulation != true && status.deferred != true && (status.warnings ?? []).isEmpty
+            && release != nil && digest != nil && status.releaseID == release && status.configDigest == digest
+    }
+
+    var currentSnapshotTest: BackupStatus? {
+        guard let status = snapshotTestStatus, status.host == selectedHost,
+              let readiness, readiness.integrity, readiness.activeHost == selectedHost,
+              let release = readiness.releaseID, let digest = readiness.configDigest,
+              status.releaseID == release, status.configDigest == digest else { return nil }
+        return status
+    }
+
+    var snapshotTestPassed: Bool {
+        guard let status = currentSnapshotTest else { return false }
+        return Self.snapshotTestPassed(status, release: readiness?.releaseID, digest: readiness?.configDigest)
+    }
+
+    var snapshotTestTitle: String {
+        guard let status = currentSnapshotTest else { return "Snapshot-Test für die aktive Version steht aus" }
+        if snapshotTestPassed { return "Snapshot-Test bestanden" }
+        if status.exitCode == 0 { return "Snapshot-Test nicht bestätigt: Warnungen oder zurückgestellt" }
+        if status.exitCode == 1 { return "Snapshot-Test mit Warnungen (Code 1)" }
+        return "Snapshot-Test fehlgeschlagen (Code \(status.exitCode.map(String.init) ?? "unbekannt"))"
+    }
+
+    func updateSnapshotTest(_ status: BackupStatus) {
+        guard status.host == selectedHost, status.mode == "--dry-run", status.phase == "finished",
+              status.simulation != true, snapshotTestStatus?.runID != status.runID else { return }
+        snapshotTestStatus = status; snapshotTestDiagnostic = ""
+        guard status.exitCode != 0, let path = status.mainLog else { return }
+        let url = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+        guard url.path.hasPrefix(activeLogRoot.resolvingSymlinksInPath().path + "/") else { return }
+        Task {
+            let tail = await Self.diagnosticTail(url)
+            guard snapshotTestStatus?.runID == status.runID else { return }
+            snapshotTestDiagnostic = Self.engineFailureMessage(code: Int32(clamping: status.exitCode ?? 2), diagnostic: "", logTail: tail)
+        }
+    }
+
     func refreshStatus() {
+        if snapshotTestStatus?.host != selectedHost {
+            snapshotTestStatus = nil; snapshotTestDiagnostic = ""
+            if let data = try? Data(contentsOf: snapshotTestReceiptURL), let status = try? BackupStatus.decode(data) {
+                updateSnapshotTest(status)
+            }
+        }
         if let data = try? Data(contentsOf: previewURL.appendingPathComponent("\(selectedHost)/status.json")),
            let value = try? BackupStatus.decode(data), value.simulation == true, value.host == selectedHost {
             demoStatus = value
@@ -221,6 +275,14 @@ final class AppModel: ObservableObject {
            let data = try? Data(contentsOf: URL(fileURLWithPath: readiness?.activeHost == selectedHost ? (readiness?.stateDir ?? profile.stateDir) : profile.stateDir).appendingPathComponent("status.json")),
            let value = try? BackupStatus.decode(data), value.host == profile.host, value.simulation != true {
             actualStatus = value
+            if value.mode == "--dry-run", value.phase == "finished", snapshotTestStatus?.runID != value.runID {
+                updateSnapshotTest(value)
+                let receipt = snapshotTestReceiptURL
+                do {
+                    try FileManager.default.createDirectory(at: receipt.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try data.write(to: receipt, options: .atomic)
+                } catch { snapshotTestDiagnostic = "Testergebnis konnte nicht dauerhaft gespeichert werden: " + error.localizedDescription }
+            }
         }
         if section == .logs { return }
         if logSource != .simulation {
@@ -423,6 +485,31 @@ final class AppModel: ObservableObject {
         startEngine(.backup, scheduled: true)
     }
 
+    static func engineFailureMessage(code: Int32, diagnostic: String, logTail: String) -> String {
+        if code == 1 {
+            let causes = logTail.components(separatedBy: .newlines).filter {
+                !$0.hasPrefix("{") && ($0.contains(": [Errno ") || $0.contains("file changed while we backed it up"))
+            }
+            return "Snapshot-Test mit Warnungen; keine Freigabe. " + (causes.isEmpty ? "Bitte das Hauptprotokoll prüfen." : causes.prefix(3).joined(separator: "\n"))
+        }
+        if logTail.contains("mount_apfs: volume could not be mounted: Operation not permitted") {
+            return "Snapshot konnte nicht eingebunden werden (Code \(code)): macOS verweigert den Zugriff. Bitte den Festplattenvollzugriff für diese App unter Systemeinstellungen → Datenschutz & Sicherheit erneuern, die App neu starten und den Snapshot-Test wiederholen."
+        }
+        return diagnostic.isEmpty ? "Engine beendet mit Code \(code). Bitte das Hauptprotokoll prüfen." : diagnostic
+    }
+
+    nonisolated static func diagnosticTail(_ url: URL) async -> String {
+        await Task.detached {
+            guard let handle = try? FileHandle(forReadingFrom: url) else { return "" }
+            defer { try? handle.close() }
+            do {
+                let size = try handle.seekToEnd()
+                try handle.seek(toOffset: size > 65536 ? size - 65536 : 0)
+                return String(decoding: try handle.readToEnd() ?? Data(), as: UTF8.self)
+            } catch { return "" }
+        }.value
+    }
+
     func startEngine(_ action: EngineAction, scheduled: Bool = false) {
         guard !preparingManual, !editingProfile, !busy, !assessing else { return }
         Task {
@@ -470,7 +557,15 @@ final class AppModel: ObservableObject {
                 refreshStatus()
                 let diagnostic = await errors.value
                 if process.terminationStatus >= 2 {
-                    errorMessage = diagnostic.isEmpty ? "Engine beendet mit Code \(process.terminationStatus). Bitte das Hauptprotokoll prüfen." : diagnostic
+                    var tail = ""
+                    if let status = actualStatus, status.phase == "finished",
+                       status.exitCode == Int(process.terminationStatus), let path = status.mainLog {
+                        let url = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+                        if url.path.hasPrefix(activeLogRoot.resolvingSymlinksInPath().path + "/") {
+                            tail = await Self.diagnosticTail(url)
+                        }
+                    }
+                    errorMessage = Self.engineFailureMessage(code: process.terminationStatus, diagnostic: diagnostic, logTail: tail)
                 }
                 if action == .backup { backupFinishedAt = Date() }
                 busy = false; engineAction = nil; child = nil

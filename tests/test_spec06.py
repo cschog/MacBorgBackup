@@ -157,15 +157,22 @@ class Spec06Tests(unittest.TestCase):
         self.assertEqual(calls,[])
     def test_native_install_uses_one_dialog_and_only_installs(self):
         c={'state_dir':str(self.root/'state')};calls=[]
+        package=self.root/'test.pkg';package.write_bytes(b'checked package')
+        staged_paths=[]
         def native(args,**kwargs):
+            import shlex
+            staged=Path(shlex.split(args[3])[2]);staged_paths.append(staged)
+            self.assertEqual(staged.read_bytes(),package.read_bytes())
+            self.assertEqual(staged.parent.parent,Path('/private/tmp'))
             calls.append(args);return subprocess.CompletedProcess(args,0,stdout='',stderr='')
-        with patch.object(commissioning,'report',return_value={'can_start':True}),patch.object(commissioning,'package_for',return_value=(c,{'release_id':'test'},self.root/'test.pkg',self.root/'start.command')),patch.object(commissioning,'inspect_installation',return_value={'integrity':False}),patch.object(commissioning,'ensure_quiet') as quiet:
+        with patch.object(commissioning,'report',return_value={'can_start':True}),patch.object(commissioning,'package_for',return_value=(c,{'release_id':'test','sha256':commissioning.sha256(package)},self.root/'test.pkg',self.root/'start.command')),patch.object(commissioning,'inspect_installation',return_value={'integrity':False}),patch.object(commissioning,'ensure_quiet') as quiet:
             commissioning.install_gui(self.root,'Merlin',run=native)
         quiet.assert_called_once();self.assertEqual(len(calls),1)
         self.assertEqual(calls[0][:2],['/usr/bin/osascript','-e'])
         self.assertIn('with administrator privileges',calls[0][2])
         self.assertIn('/usr/sbin/installer',calls[0][3]);self.assertIn(' activate',calls[0][3])
         self.assertNotIn('authorize-backup',calls[0][3]);self.assertNotIn('--dry-run',calls[0][3])
+        self.assertFalse(staged_paths[0].exists())
     def test_native_install_readiness_failure_never_prompts(self):
         calls=[]
         with patch.object(commissioning,'report',return_value={'can_start':False,'issues':['Invalid package']}):

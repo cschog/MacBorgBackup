@@ -141,9 +141,19 @@ def install_gui(project,host,run=subprocess.run):
         ensure_quiet(config,Runner())
         package_for(project,path)
         protected=INSTALL/'versions'/value['release_id']/'installer/macborg-activate.sh'
-        command=shlex.join(['/usr/sbin/installer','-pkg',str(package),'-target','/'])+' && '+shlex.join(['/bin/bash',str(protected),'activate'])
-        script='on run argv\nreturn do shell script (item 1 of argv) with administrator privileges\nend run'
-        result=run(['/usr/bin/osascript','-e',script,command],capture_output=True,text=True)
+        # The privileged installer cannot reliably read a package in Documents
+        # under macOS privacy controls. Stage the reviewed bytes outside it.
+        import tempfile
+        import shutil
+        with tempfile.TemporaryDirectory(prefix='macborg-install-', dir='/private/tmp') as staging:
+            staged=Path(staging)/package.name
+            shutil.copyfile(package,staged)
+            staged.chmod(0o600)
+            if sha256(staged)!=value['sha256']:
+                raise CommandError('Staged package SHA256 mismatch')
+            command=shlex.join(['/usr/sbin/installer','-pkg',str(staged),'-target','/'])+' && '+shlex.join(['/bin/bash',str(protected),'activate'])
+            script='on run argv\nreturn do shell script (item 1 of argv) with administrator privileges\nend run'
+            result=run(['/usr/bin/osascript','-e',script,command],capture_output=True,text=True)
         if result.returncode:raise CommandError('Installation fehlgeschlagen: '+(result.stderr or '').strip(),result.returncode)
         return 'Paket installiert und aktiviert. Snapshot-Test und persönliche Abnahme sind für diese Version erforderlich. Automatik nicht registriert; kein Backup gestartet.'
     finally:os.close(fd)

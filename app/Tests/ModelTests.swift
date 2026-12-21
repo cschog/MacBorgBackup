@@ -11,13 +11,16 @@ struct ModelTests {
             count += 1
         }
         let root = URL(fileURLWithPath: CommandLine.arguments[1])
-        func status(_ version: Int = 1, code: Int? = 0, phase: String = "finished", progress: Double = 1, mode: String = "simulation") throws -> BackupStatus {
+        func status(_ version: Int = 1, code: Int? = 0, phase: String = "finished", progress: Double = 1, mode: String = "simulation", result: String? = nil) throws -> BackupStatus {
             var object: [String: Any] = ["schema_version": version, "run_id": "test", "host": "TestMac", "mode": mode, "phase": phase, "progress": progress, "simulation": true]
             if let code { object["exit_code"] = code }
+            if let result { object["result_status"] = result }
             return try BackupStatus.decode(JSONSerialization.data(withJSONObject: object))
         }
         try expect(try status().resultLabel == "Erfolgreich abgeschlossen", "success label")
         try expect(try status(code: 1).resultLabel == "Mit Warnung abgeschlossen", "warning label")
+        try expect(try status(code: 1, mode: "run", result: "OK_NACHSICHERUNG").resultLabel == "OK – nachgesichert", "compensated result")
+        try expect(try status(code: 1, result: "UNKNOWN").resultLabel == "Mit Warnung abgeschlossen", "unknown status remains warning")
         try expect(try status(code: 2).resultLabel == "Fehler beim Backup", "error label")
         try expect(try status(code: 130).resultLabel == "Abgebrochen", "cancel label")
         try expect(try status(code: nil, phase: "borg", progress: 0.5).phaseTitle == "Dateien sichern", "phase mapping")
@@ -25,6 +28,10 @@ struct ModelTests {
         do { _ = try status(progress: 2); throw TestError.failed("progress accepted") } catch ModelError.invalidProgress { count += 1 }
         try expect(try status(mode: "--check").resultLabel == "Verbindung geprüft", "check is not a backup success")
         try expect(try status(mode: "--dry-run").resultLabel == "Snapshot-Test bestätigt", "dry run is not an archive")
+        let mountFailure = AppModel.engineFailureMessage(code: 77, diagnostic: "", logTail: "mount_apfs: volume could not be mounted: Operation not permitted")
+        try expect(mountFailure.contains("Festplattenvollzugriff") && mountFailure.contains("Code 77"), "snapshot permission guidance")
+        try expect(AppModel.engineFailureMessage(code: 77, diagnostic: "", logTail: "different failure").contains("Hauptprotokoll"), "code alone does not imply privacy error")
+        try expect(AppModel.engineFailureMessage(code: 2, diagnostic: "specific error", logTail: "") == "specific error", "preserve other diagnostic")
         let model = AppModel(projectURL: root)
         try expect(model.logSource == .main, "real logs are the default")
         model.refreshLogs()
@@ -110,6 +117,59 @@ struct ModelTests {
             "release_id": "test-release", "config_digest": String(repeating: "a", count: 64), "reasons": [], "checks": []]
         func decodeReadiness() throws -> DeploymentReadiness {
             try JSONDecoder().decode(DeploymentReadiness.self, from: JSONSerialization.data(withJSONObject: readinessObject))
+        }
+        if let profile = model.profile {
+            readinessObject["active_host"] = profile.host
+            model.readiness = try decodeReadiness()
+            let stateURL = URL(fileURLWithPath: profile.stateDir).appendingPathComponent("status.json")
+            let log = URL(fileURLWithPath: profile.logDir).appendingPathComponent("snapshot-permission.log")
+            try "mount_apfs: volume could not be mounted: Operation not permitted".write(to: log, atomically: true, encoding: .utf8)
+            var snapshot: [String: Any] = ["schema_version": 1, "run_id": "snapshot-pass", "host": profile.host,
+                "mode": "--dry-run", "phase": "finished", "exit_code": 0, "warnings": [],
+                "release_id": "test-release", "config_digest": String(repeating: "a", count: 64),
+                "main_log": log.path, "finished_at": "2026-12-15T10:00:00Z"]
+            func writeSnapshot() throws {
+                try JSONSerialization.data(withJSONObject: snapshot).write(to: stateURL)
+                model.refreshStatus()
+            }
+            try writeSnapshot()
+            try expect(model.snapshotTestPassed && model.snapshotTestTitle == "Snapshot-Test bestanden", "completed snapshot appears as passed")
+            try expect(model.readiness?.canBackup == false, "technical pass does not authorize backup")
+            snapshot["mode"] = "--check"; snapshot["run_id"] = "later-connection-check"
+            try writeSnapshot()
+            let reopened = AppModel(projectURL: root)
+            reopened.selectedHost = profile.host; reopened.readiness = try decodeReadiness(); reopened.refreshStatus()
+            try expect(reopened.snapshotTestPassed, "snapshot receipt survives restart and subsequent check")
+            readinessObject["release_id"] = "new-release"
+            reopened.readiness = try decodeReadiness()
+            try expect(!reopened.snapshotTestPassed && reopened.currentSnapshotTest == nil, "old release receipt does not pass")
+            readinessObject["release_id"] = "test-release"
+            snapshot["mode"] = "--dry-run"; snapshot["run_id"] = "snapshot-failed"; snapshot["exit_code"] = 77
+            try writeSnapshot()
+            for _ in 0..<40 {
+                if model.snapshotTestDiagnostic.contains("Festplattenvollzugriff") { break }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            try expect(!model.snapshotTestPassed && model.snapshotTestTitle.contains("Code 77"), "failed snapshot stays unchecked")
+            try expect(model.snapshotTestDiagnostic.contains("Festplattenvollzugriff"), "failure cause loaded from snapshot log")
+            try "Snapshot/path: scandir: [Errno 60] Operation timed out".write(to: log, atomically: true, encoding: .utf8)
+            snapshot["run_id"] = "snapshot-borg-warning"; snapshot["exit_code"] = 1; snapshot["warnings"] = ["Borg: WARNUNGEN"]
+            try writeSnapshot()
+            for _ in 0..<40 {
+                if model.snapshotTestDiagnostic.contains("scandir") { break }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            try expect(model.snapshotTestTitle == "Snapshot-Test mit Warnungen (Code 1)" && !model.snapshotTestPassed, "Borg warnings shown without green checkpoint")
+            try expect(model.snapshotTestDiagnostic.contains("scandir") && model.snapshotTestDiagnostic.contains("Errno 60"), "warning cause shown beside checkpoint")
+            snapshot["run_id"] = "snapshot-warning"; snapshot["exit_code"] = 0; snapshot["warnings"] = ["warning"]
+            try writeSnapshot()
+            try expect(!model.snapshotTestPassed, "warnings prevent green checkpoint")
+            snapshot["run_id"] = "snapshot-deferred"; snapshot["warnings"] = []; snapshot["deferred"] = true
+            try writeSnapshot()
+            try expect(!model.snapshotTestPassed, "deferred snapshot is not a pass")
+            snapshot["run_id"] = "snapshot-running"; snapshot["phase"] = "snapshots"; snapshot.removeValue(forKey: "exit_code")
+            try writeSnapshot()
+            try expect(model.snapshotTestStatus?.runID == "snapshot-deferred", "unfinished run cannot complete checkpoint")
         }
         let staged = try decodeReadiness()
         try expect(staged.permits(.check), "installed check allowed")

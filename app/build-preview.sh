@@ -18,4 +18,6 @@ mkdir -p "$BUILD/ModuleCache" "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resourc
 /usr/bin/codesign --force --sign - "$BUNDLE"
 /usr/bin/ditto --noextattr --norsrc "$BUNDLE" "$PROJECT/releases/MacBorgBackup Preview.app"
 BUNDLE="$PROJECT/releases/MacBorgBackup Preview.app"
+/bin/cp "$APP_ROOT/Tools/Start-MacBorgBackup.command" "$PROJECT/releases/Start-MacBorgBackup.command"
+/bin/chmod 755 "$PROJECT/releases/Start-MacBorgBackup.command"
 printf 'Erstellt: %s\n' "$BUNDLE"

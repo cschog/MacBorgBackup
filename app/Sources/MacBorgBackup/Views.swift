@@ -209,7 +209,16 @@ struct DashboardView: View {
                     readinessRow("Projektprofil gültig", passed: readiness.profileValid)
                     readinessRow("Geschützte Engine aktiviert", passed: readiness.installed)
                     readinessRow("Dateien und Prüfsummen bestätigt", passed: readiness.integrity)
-                    ForEach(readiness.checks) { check in readinessRow(check.label, passed: check.passed) }
+                    readinessRow(model.snapshotTestTitle, passed: model.snapshotTestPassed)
+                    if let test = model.currentSnapshotTest, let date = test.finishedAt {
+                        Text("Letzter Snapshot-Test: " + date).font(.caption.monospaced()).foregroundStyle(muted)
+                    }
+                    if model.currentSnapshotTest != nil && !model.snapshotTestPassed && !model.snapshotTestDiagnostic.isEmpty {
+                        Text(model.snapshotTestDiagnostic).font(.callout).foregroundStyle(.orange).textSelection(.enabled)
+                    }
+                    ForEach(readiness.checks) { check in
+                        readinessRow(check.id == "hardware_reviewed" ? "Persönliche Hardware-/Snapshot-Abnahme" : check.label, passed: check.passed)
+                    }
                     if let release = readiness.releaseID { Text("Aktive Version: " + release).font(.caption.monospaced()).foregroundStyle(muted) }
                     ForEach(readiness.profileIssues + readiness.reasons, id: \.self) { Text("• " + $0).font(.callout).foregroundStyle(muted) }
                 }.padding(22).frame(maxWidth: .infinity, alignment: .leading).background(.white, in: RoundedRectangle(cornerRadius: 16))

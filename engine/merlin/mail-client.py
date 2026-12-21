@@ -10,6 +10,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
+from macborg.result import evaluate, LABELS
 
 def summarize(path, code):
     stats = {}; warnings = Counter(); supplemental = []; in_fallback = False
@@ -22,7 +24,7 @@ def summarize(path, code):
                     continue
                 for tag in ['Archive name:', 'Time (start):', 'Time (end):', 'Duration:', 'Number of files:', 'This archive:', 'All archives:']:
                     if line.startswith(tag): stats[tag] = line.strip()
-                for tag in ['file changed while we backed it up', 'Operation not permitted', 'Permission denied', 'Resource deadlock avoided', 'Input/output error']:
+                for tag in ['file changed while we backed it up', 'Operation not permitted', 'Permission denied', 'Resource deadlock avoided', 'Input/output error', 'Operation timed out']:
                     if tag in line: warnings[tag] += 1
     parts = list(stats.values())
     parts += ['\nWarnungen/Fehler im Protokoll:'] + [f'{key}: {count}' for key,count in warnings.items()]
@@ -144,7 +146,7 @@ def send_report(machine, data):
 
     report = json.loads(data)
     code = report.get('exit_code', 2)
-    status = 'OK' if code == 0 else 'WARNUNG' if code == 1 else 'FEHLER'
+    status = LABELS.get(report.get('result_status'), 'OK' if code == 0 else 'WARNUNG' if code == 1 else 'FEHLER')
 
     msg = EmailMessage()
     msg['From'] = os.environ['MB_MAIL_SENDER']
@@ -179,6 +181,15 @@ def main():
         run_id=(archive or str(a.log or 'backup')) + '|' + (str(a.log.stat().st_mtime_ns) if a.log and a.log.exists() else datetime.now(timezone.utc).isoformat())
         report={'machine':a.machine,'exit_code':code,'run_id':run_id[:250],'summary':summary}
     else:report=None
+    if report and not a.test:
+        assessment = evaluate(a.log.read_text(errors='replace') if a.log and a.log.is_file() else '', code)
+        report.update(assessment)
+        details = [f"{e['path']}: {e['operation']}: Errno {e['errno']} – {e['cause']}" for e in assessment['file_diagnostics']]
+        report['summary'] += '\n' + '\n'.join(details)
+        if assessment['live_fallback_note']:
+            report['summary'] += '\n' + assessment['live_fallback_note']
+        if assessment['result_status'] == 'OK_NACHSICHERUNG':
+            report['summary'] = report['summary'].replace('Mit Warnungen beendet: vollständige Sicherung nicht bestätigt.', 'OK – nachgesichert; alle erfassten Dateilesefehler SHA256-verifiziert kompensiert.')
     if a.preview:
         print(json.dumps(report,ensure_ascii=False,indent=2));return 0
     if a.machine=='Merlin' and os.geteuid()==0:outbox=Path('/var/db/merlin-borg/mail-outbox')
