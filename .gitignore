@@ -19,6 +19,7 @@ __pycache__/
 # Lokale Rechnerkonfiguration
 /config/Merlin/
 /config/Blackpearl/
+/config/Frodo/
 *.local.json
 
 # Zugangsdaten
